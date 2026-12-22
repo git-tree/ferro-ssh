@@ -33,6 +33,7 @@ function Copy-FilteredTree {
     Get-ChildItem $Source -Force | ForEach-Object {
         $relative = $_.FullName.Substring($root.Length).TrimStart('\')
         if ($excludeDirs -contains $_.Name -or $excludeDirs -contains $relative) { return }
+        if ($relative -eq 'docs\screenshots\feature-server-status.png') { return }
         $destinationPath = Join-Path $Target $_.Name
         if ($_.PSIsContainer) {
             Copy-FilteredTree -Source $_.FullName -Target $destinationPath
