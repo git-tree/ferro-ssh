@@ -15,14 +15,20 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 - 发布页：<https://github.com/git-tree/ferro-ssh/releases/latest>
 - 源码：<https://github.com/git-tree/ferro-ssh>
 
-![SFTP 文件面板、终端与 AI 助手](docs/screenshots/ai-assistant.png)
+![浅色首页：连接工作台，打开即用](docs/screenshots/welcome-light.png)
+
+| 浅色终端 | 国风 · 中国色 |
+| --- | --- |
+| ![浅色 UTF-8 终端与 256 色输出](docs/screenshots/terminal-light.png) | ![浅色界面里的国风配色选择器](docs/screenshots/theme-guofeng-picker-light.png) |
+
+![浅色工作台搭配国风 · 藕荷终端配色](docs/screenshots/terminal-guofeng-light.png)
 
 ## 为什么选 Ferro SSH
 
 - **AI 加持的终端**：打开右侧 AI 面板后，助手会读取当前终端最近输出，解释报错、判断卡在哪一步，并给出下一条可执行命令。命令需要确认后才会写回 SSH。
 - **占用资源低**：Windows 安装包约 **3.2 MB**，安装后大约 **9 MB**。后端使用 Rust + Tauri，不捆绑整套 Chromium。
 - **响应快**：原生 SSH 引擎和本地 PTY，窗口打开后即可连接、输入和切换面板。
-- **界面好看**：暗色 / 亮色主题、17 套终端配色（含 6 套国风中国色）、输出高亮、TTY Faces 表情和全局背景图。
+- **界面好看**：浅色 / 暗色主题，17 套终端配色里有 6 套国风中国色（藕荷、青黛、竹青、藤黄、檀色、朱砂），再加上输出高亮、TTY Faces 表情和全局背景图。
 
 ## 功能演示
 
@@ -62,11 +68,11 @@ Windows 10 / 11 x64 用户可从 [更新官网](https://git-tree.github.io/ferro
 
 支持文件夹分组、卡片 / 列表视图、搜索和多选并发连接。点击列表整行即可连接。
 
-![文件夹中的 SSH 卡片视图](docs/screenshots/folder-view.png)
+![浅色文件夹中的 SSH 卡片视图](docs/screenshots/folder-view-light.png)
 
-| 欢迎页 | 交互式终端 |
+| 浅色首页 | 浅色终端 |
 | --- | --- |
-| ![暗色欢迎页](docs/screenshots/welcome.png) | ![UTF-8 终端与 256 色输出](docs/screenshots/terminal.png) |
+| ![浅色欢迎页](docs/screenshots/welcome-light.png) | ![浅色 UTF-8 终端与 256 色输出](docs/screenshots/terminal-light.png) |
 
 ### 多会话与分屏
 
@@ -112,17 +118,21 @@ AI 接口兼容 OpenAI Chat Completions，可在设置里填写 Base URL、模�
 
 ### 外观、配色与高亮
 
-应用支持暗色 / 亮色主题。终端配色独立于界面主题，内置 17 套预设，其中包括 6 套国风中国色：藕荷、青黛、竹青、藤黄、檀色、朱砂。也可以自定义 20 个颜色槽位。
+应用支持浅色 / 暗色主题。终端配色独立于界面主题，内置 17 套预设，其中包括 6 套国风中国色：藕荷、青黛、竹青、藤黄、檀色、朱砂。也可以自定义 20 个颜色槽位。
 
-| 国风配色 | 全局背景 |
+| 国风配色 | 快速切换 |
 | --- | --- |
-| ![国风终端配色选择器](docs/screenshots/theme-guofeng-picker.png) | ![外观设置中的全局背景图片](docs/screenshots/feature-background-settings.png) |
+| ![浅色界面里的国风终端配色选择器](docs/screenshots/theme-guofeng-picker-light.png) | ![浅色界面里的国风快速主题面板](docs/screenshots/theme-guofeng-quick-light.png) |
+
+![浅色工作台搭配国风 · 藕荷终端](docs/screenshots/terminal-guofeng-light.png)
 
 输出高亮默认开启 13 条规则，普通 `ip a` 这类纯文本也能把 IP、MAC、路径、权限和错误状态标出来。规则可以停用、改颜色，也可以新增自定义正则。
 
-![ip a 输出自动高亮](docs/screenshots/output-highlight-ip-a.png)
+![浅色主题下的 ip a 输出自动高亮](docs/screenshots/output-highlight-light.png)
 
 还可以设置全局背景图片，调整不透明度、模糊、遮罩和铺放方式。连接中心、终端、文件面板和状态面板都会透出这张图。
+
+![外观设置中的全局背景图片](docs/screenshots/feature-background-settings.png)
 
 ### 安全与备份
 
