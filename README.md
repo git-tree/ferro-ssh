@@ -28,7 +28,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 [![Ferro SSH 功能演示](docs/ferro-ssh-demo-poster.png)](https://github.com/git-tree/ferro-ssh/blob/main/docs/ferro-ssh-demo.mp4)
 
-短视频依次展示 AI 加持的终端、轻量安装、快速进入工作台、好看的界面，以及连接管理、SFTP、目录跟随、多会话平铺、同步输入、输出高亮和国风配色。点击封面即可播放。
+短视频以浅色界面为主，依次展示 AI 加持的终端、轻量安装、快速进入工作台、好看的界面，以及连接管理、SFTP、目录跟随、多会话平铺、同步输入和输出高亮。点击封面即可播放。
 
 ## 下载与更新
 
