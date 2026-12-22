@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="256" height="256" role="img" aria-label="猫猫 &gt;ω&lt;">
+<title>猫猫 &gt;ω&lt;</title>
+<rect width="120" height="120" rx="28" fill="#221E33"/>
+<rect x="0.5" y="0.5" width="119" height="119" rx="27.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.09"/>
+<g fill="none" stroke="#8BE9C4" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 31 L41 54 L22 77"/><path d="M98 31 L79 54 L98 77"/></g><path d="M46 67 C46 85 59 85 60 69 C61 85 74 85 74 67" fill="none" stroke="#8BE9C4" stroke-width="9" stroke-linecap="round"/><rect x="88" y="86" width="12" height="12" rx="3" fill="#8BE9C4"><animate attributeName="opacity" values="1;1;0.15;0.15;1" keyTimes="0;0.45;0.5;0.95;1" dur="1.4s" repeatCount="indefinite"/></rect>
+</svg>

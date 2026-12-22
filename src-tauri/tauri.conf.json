@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Ferro SSH",
+  "version": "0.9.3",
+  "identifier": "com.ferrossh.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Ferro SSH",
+        "width": 1320,
+        "height": 840,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "dragDropEnabled": false,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "createUpdaterArtifacts": true,
+    "targets": ["nsis"],
+    "shortDescription": "A fast, secure cross-platform SSH terminal",
+    "longDescription": "Ferro SSH is a modern SSH client for managing servers and working in remote terminals on Windows, macOS and Linux.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM0RjU3MTdCNTE2NUZDRTUKUldUbC9HVlJlM0gxeE9ralZSRWxsaHhMcnJUYk5xRGR2RHlJbWRZd0N4OWYvZS9rMjArVzJvbXgK",
+      "endpoints": [
+        "https://github.com/git-tree/ferro-ssh/releases/latest/download/latest.json",
+        "https://cuishusen.top/update/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,496 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  Folder,
+  FolderOpen,
+  Bot,
+  House,
+  LayoutGrid,
+  LoaderCircle,
+  Moon,
+  Plus,
+  Radio,
+  Settings,
+  Sun,
+  Terminal,
+  X,
+} from "lucide-react";
+import ConnectionTabMenu, { tabMenuPosition } from "./ConnectionTabMenu";
+import ThemeQuickMenu from "./ThemeQuickMenu";
+import StatusIcon from "./StatusIcon";
+import { folderColorStyle } from "../lib/folderColors";
+import type {
+  TerminalPalette,
+  TerminalPalettePreference,
+} from "../lib/terminalThemes";
+import type { Folder as FolderModel, TerminalTab, Theme, WorkspaceTab } from "../types";
+
+interface TabBarProps {
+  tabs: WorkspaceTab[];
+  folders: FolderModel[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  onClose: (id: string) => void;
+  onCloseConnection: (id: string) => void;
+  onCloseAllConnections: () => void;
+  onToggleWindowMaximize: () => void;
+  windowMaximized: boolean;
+  onNew: () => void;
+  onOpenHome: () => void;
+  connectedCount: number;
+  broadcastEnabled: boolean;
+  onToggleBroadcast: () => void;
+  theme: Theme;
+  terminalPalette: TerminalPalette;
+  palettePreference: TerminalPalettePreference;
+  onSelectTheme: (theme: Theme) => void;
+  onSelectPalettePreference: (preference: TerminalPalettePreference) => void;
+  onOpenPalette: () => void;
+  onOpenSettings: () => void;
+  filePanelOpen: boolean;
+  terminalWorkspaceActive: boolean;
+  onToggleFilePanel: () => void;
+  aiPanelOpen: boolean;
+  onToggleAiPanel: () => void;
+  serverStatusOpen: boolean;
+  onToggleServerStatus: () => void;
+}
+
+const STATUS_LABEL: Record<TerminalTab["status"], string> = {
+  connecting: "正在连接",
+  connected: "已连接",
+  disconnected: "已断开",
+  error: "连接失败",
+};
+
+export default function TabBar({
+  tabs,
+  folders,
+  activeId,
+  onSelect,
+  onClose,
+  onCloseConnection,
+  onCloseAllConnections,
+  onToggleWindowMaximize,
+  windowMaximized,
+  onNew,
+  onOpenHome,
+  connectedCount,
+  broadcastEnabled,
+  onToggleBroadcast,
+  theme,
+  terminalPalette,
+  palettePreference,
+  onSelectTheme,
+  onSelectPalettePreference,
+  onOpenPalette,
+  onOpenSettings,
+  filePanelOpen,
+  terminalWorkspaceActive,
+  onToggleFilePanel,
+  aiPanelOpen,
+  onToggleAiPanel,
+  serverStatusOpen,
+  onToggleServerStatus,
+}: TabBarProps) {
+  const homeOpen = tabs.some((tab) => tab.kind === "home");
+  const [quickThemeOpen, setQuickThemeOpen] = useState(false);
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number; id: string; title: string } | null>(
+    null,
+  );
+  const themeQuickAnchorRef = useRef<HTMLDivElement | null>(null);
+  const themePressTimerRef = useRef<number | null>(null);
+  const themeLongPressedRef = useRef(false);
+
+  useEffect(() => {
+    if (!quickThemeOpen) return;
+    const handleMouseDown = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest(".theme-quick-anchor")) setQuickThemeOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setQuickThemeOpen(false);
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [quickThemeOpen]);
+
+  useEffect(
+    () => () => {
+      if (themePressTimerRef.current !== null) {
+        window.clearTimeout(themePressTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const clearThemePressTimer = () => {
+    if (themePressTimerRef.current !== null) {
+      window.clearTimeout(themePressTimerRef.current);
+      themePressTimerRef.current = null;
+    }
+  };
+
+  const openConnectionTabMenu = (
+    event: { preventDefault: () => void; clientX: number; clientY: number },
+    id: string,
+    title: string,
+  ) => {
+    event.preventDefault();
+    setTabMenu({
+      id,
+      title,
+      ...tabMenuPosition(event.clientX, event.clientY),
+    });
+  };
+
+  return (
+    <div className="tabbar">
+      <div className="tabs-scroll">
+        {tabs.map((tab) => {
+          if (tab.kind === "group") {
+            const children = tabs.filter(
+              (item): item is TerminalTab => item.kind === "terminal" && item.groupId === tab.id,
+            );
+            const connecting = children.some((item) => item.status === "connecting");
+            const connectedCount = children.filter((item) => item.status === "connected").length;
+            const status: TerminalTab["status"] = connecting
+              ? "connecting"
+              : children.some((item) => item.status === "connected")
+                ? "connected"
+                : children.some((item) => item.status === "error")
+                  ? "error"
+                  : "disconnected";
+            const connectionWorkspace = tab.mode === "connection";
+            return (
+              <div
+                key={tab.id}
+                className={`session-tab tab-kind-group ${tab.id === activeId ? "active" : ""}`}
+                role="tab"
+                aria-selected={tab.id === activeId}
+                data-group-tab-id={tab.id}
+                onContextMenu={(event) => openConnectionTabMenu(event, tab.id, tab.title)}
+              >
+                <button
+                  type="button"
+                  className="tab-select"
+                  onClick={() => onSelect(tab.id)}
+                  title={
+                    connectionWorkspace
+                      ? `${tab.title} · ${children.length} 个同机会话 · ${connectedCount} 个已连接`
+                      : `${tab.title} · ${children.length} 个终端 · ${connectedCount} 个已连接`
+                  }
+                >
+                  {connectionWorkspace ? (
+                    <StatusIcon status={status} size={20} className={`tab-kind-icon group-status-${status}`} />
+                  ) : (
+                    <LayoutGrid size={14} className={`tab-kind-icon group-status-${status}`} />
+                  )}
+                  <span className="tab-label">
+                    {tab.title}
+                    {connectionWorkspace ? (
+                      children.length > 1 && (
+                        <span className="tab-workspace-count">{children.length}</span>
+                      )
+                    ) : (
+                      <> · {children.length}</>
+                    )}
+                  </span>
+                  {!connectionWorkspace && connecting && (
+                    <LoaderCircle size={13} className="spin tab-loading" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="tab-close"
+                  onClick={() => onCloseConnection(tab.id)}
+                  aria-label={`关闭${tab.title}`}
+                  title="关闭该窗口的全部终端"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          }
+
+          if (tab.kind === "home") {
+            return (
+              <div
+                key={tab.id}
+                className={`session-tab tab-kind-home ${tab.id === activeId ? "active" : ""}`}
+                role="tab"
+                aria-selected={tab.id === activeId}
+              >
+                <button
+                  type="button"
+                  className="tab-select"
+                  onClick={() => onSelect(tab.id)}
+                  title="首页 · 连接到你的每一台服务器"
+                >
+                  <House size={14} className="tab-kind-icon" />
+                  <span className="tab-label">首页</span>
+                </button>
+                <button
+                  type="button"
+                  className="tab-close"
+                  onClick={() => onClose(tab.id)}
+                  aria-label="关闭首页"
+                  title="关闭首页"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          }
+
+          if (tab.kind === "folder") {
+            const folder = folders.find((item) => item.id === tab.folderId);
+            return (
+              <div
+                key={tab.id}
+                className={`session-tab tab-kind-folder ${tab.id === activeId ? "active" : ""}`}
+                role="tab"
+                aria-selected={tab.id === activeId}
+                style={folderColorStyle(folder?.color)}
+              >
+                <button
+                  type="button"
+                  className="tab-select"
+                  onClick={() => onSelect(tab.id)}
+                  title={`文件夹「${folder?.name ?? "已删除"}」`}
+                >
+                  <Folder
+                    size={14}
+                    className="tab-kind-icon folder-tab-icon"
+                    fill="currentColor"
+                    strokeWidth={1.6}
+                  />
+                  <span className="tab-label">{folder?.name ?? "文件夹"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="tab-close"
+                  onClick={() => onClose(tab.id)}
+                  aria-label={`关闭文件夹 ${folder?.name ?? ""}`}
+                  title="关闭文件夹页面"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          }
+
+          if (tab.groupId) return null;
+
+          return (
+            <div
+              key={tab.id}
+              className={`session-tab ${tab.id === activeId ? "active" : ""} status-${tab.status}`}
+              role="tab"
+              aria-selected={tab.id === activeId}
+              onContextMenu={(event) => openConnectionTabMenu(event, tab.id, tab.name)}
+            >
+              <button
+                type="button"
+                className="tab-select"
+                onClick={() => onSelect(tab.id)}
+                title={`${tab.username}@${tab.host}:${tab.port} · ${STATUS_LABEL[tab.status]}`}
+              >
+                <StatusIcon status={tab.status} size={19} className="tab-terminal-status-icon" />
+                <span className="tab-label">{tab.name}</span>
+              </button>
+              <button
+                type="button"
+                className="tab-close"
+                onClick={() => onCloseConnection(tab.id)}
+                aria-label={`关闭 ${tab.name}`}
+                title="关闭会话"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="tab-new" onClick={onNew} title="新建连接" aria-label="新建连接">
+        <Plus size={17} />
+      </button>
+      {!homeOpen && (
+        <button
+          type="button"
+          className="tab-new tab-home-restore"
+          onClick={onOpenHome}
+          title="打开首页"
+          aria-label="打开首页"
+        >
+          <House size={15} />
+        </button>
+      )}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={broadcastEnabled}
+        className={`broadcast-toggle ${broadcastEnabled ? "is-active" : ""}`}
+        onClick={onToggleBroadcast}
+        disabled={connectedCount < 2}
+        title={
+          connectedCount < 2
+            ? "至少连接 2 个 SSH 会话后可同步输入"
+            : broadcastEnabled
+              ? `关闭同步输入（当前 ${connectedCount} 个已连接会话）`
+              : `开启同步输入：把当前终端的输入发送到全部 ${connectedCount} 个已连接会话`
+        }
+      >
+        <Radio size={14} />
+        <span className="broadcast-toggle-label">同步输入</span>
+        {broadcastEnabled && <span className="broadcast-toggle-count">{connectedCount}</span>}
+      </button>
+      <div className="tabbar-actions">
+        <button
+          type="button"
+          className={`topbar-button server-status-toggle ${serverStatusOpen ? "is-open" : ""}`}
+          onClick={onToggleServerStatus}
+          disabled={!terminalWorkspaceActive}
+          title={
+            terminalWorkspaceActive
+              ? serverStatusOpen
+                ? "关闭服务器状态面板"
+                : "打开服务器状态（CPU、内存、磁盘分区与进程）"
+              : "打开 SSH 终端后可查看服务器状态"
+          }
+          aria-label={serverStatusOpen ? "关闭服务器状态" : "打开服务器状态"}
+          aria-pressed={serverStatusOpen && terminalWorkspaceActive}
+        >
+          <Activity size={15} />
+          <span>状态</span>
+        </button>
+        <button
+          type="button"
+          className={`topbar-button ai-panel-toggle ${aiPanelOpen ? "is-open" : ""}`}
+          onClick={onToggleAiPanel}
+          disabled={!terminalWorkspaceActive}
+          title={
+            terminalWorkspaceActive
+              ? aiPanelOpen
+                ? "关闭 AI 助手"
+                : "打开 AI 助手（读取当前终端输出、对话并确认执行命令）"
+              : "打开 SSH 终端后可使用 AI 助手"
+          }
+          aria-label={aiPanelOpen ? "关闭 AI 助手" : "打开 AI 助手"}
+          aria-pressed={aiPanelOpen && terminalWorkspaceActive}
+        >
+          <Bot size={15} />
+          <span>AI</span>
+        </button>
+        <button
+          type="button"
+          className={`topbar-button file-panel-toggle ${
+            filePanelOpen && terminalWorkspaceActive ? "is-open" : ""
+          }`}
+          onClick={onToggleFilePanel}
+          disabled={!terminalWorkspaceActive}
+          title={
+            terminalWorkspaceActive
+              ? filePanelOpen
+                ? "收起远程文件面板"
+                : "显示远程文件面板（可在其中上传、下载和拖拽文件）"
+              : "连接 SSH 后可显示远程文件面板"
+          }
+          aria-label={filePanelOpen ? "收起远程文件面板" : "显示远程文件面板"}
+          aria-pressed={filePanelOpen && terminalWorkspaceActive}
+        >
+          <FolderOpen size={15} />
+          <span>文件</span>
+        </button>
+        <div className="theme-quick-anchor" ref={themeQuickAnchorRef}>
+          <button
+            type="button"
+            className={`topbar-button theme-quick-trigger ${quickThemeOpen ? "is-open" : ""}`}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              themeLongPressedRef.current = false;
+              clearThemePressTimer();
+              themePressTimerRef.current = window.setTimeout(() => {
+                themePressTimerRef.current = null;
+                themeLongPressedRef.current = true;
+                setQuickThemeOpen(true);
+              }, 480);
+            }}
+            onPointerUp={clearThemePressTimer}
+            onPointerLeave={clearThemePressTimer}
+            onPointerCancel={clearThemePressTimer}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              clearThemePressTimer();
+              setQuickThemeOpen(true);
+            }}
+            onClick={() => {
+              if (themeLongPressedRef.current) {
+                themeLongPressedRef.current = false;
+                return;
+              }
+              if (quickThemeOpen) {
+                setQuickThemeOpen(false);
+                return;
+              }
+              onSelectTheme(theme === "dark" ? "light" : "dark");
+            }}
+            title={
+              theme === "dark"
+                ? "点击切换到亮色主题 · 长按或右键快速选择主题"
+                : "点击切换到暗色主题 · 长按或右键快速选择主题"
+            }
+            aria-label={
+              theme === "dark"
+                ? "切换到亮色主题；长按打开快速主题面板"
+                : "切换到暗色主题；长按打开快速主题面板"
+            }
+            aria-haspopup="dialog"
+            aria-expanded={quickThemeOpen}
+          >
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+          {quickThemeOpen && (
+            <ThemeQuickMenu
+              theme={theme}
+              palettePreference={palettePreference}
+              currentPalette={terminalPalette}
+              onSelectTheme={onSelectTheme}
+              onSelectPalette={onSelectPalettePreference}
+              onOpenFull={() => {
+                setQuickThemeOpen(false);
+                onOpenPalette();
+              }}
+            />
+          )}
+        </div>
+        <button
+          type="button"
+          className="topbar-button settings-button"
+          onClick={onOpenSettings}
+          title="设置：终端外观、自动备份、AI 助手与软件更新"
+          aria-label="打开设置"
+        >
+          <Settings size={16} />
+          <span>设置</span>
+        </button>
+      </div>
+      {tabMenu && (
+        <ConnectionTabMenu
+          x={tabMenu.x}
+          y={tabMenu.y}
+          title={tabMenu.title}
+          windowMaximized={windowMaximized}
+          onClose={() => onCloseConnection(tabMenu.id)}
+          onToggleWindowMaximize={onToggleWindowMaximize}
+          onCloseAll={onCloseAllConnections}
+          onDismiss={() => setTabMenu(null)}
+        />
+      )}
+    </div>
+  );
+}

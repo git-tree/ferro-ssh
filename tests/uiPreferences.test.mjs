@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import {
+  APP_BACKGROUND_DEFAULTS,
+  isAppBackgroundActive,
+  isBackgroundImageDataUrl,
+  normalizeBackgroundOptions,
+  TERMINAL_BACKGROUND_ALPHA,
+} from "../src/lib/appBackground.ts";
+import {
+  clampAiPanelWidth,
+  clampFilePanelWidth,
+  clampSidebarWidth,
+  defaultAiPanelWidth,
+  AI_PANEL_DEFAULT_MAX_WIDTH,
+  AI_PANEL_MIN_WIDTH,
+  FILE_PANEL_DEFAULT_MAX_WIDTH,
+  FILE_PANEL_MIN_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+  SIDEBAR_DEFAULT_MAX_WIDTH,
+} from "../src/lib/layoutPreferences.ts";
+import { TERMINAL_PALETTE_PRESETS, terminalXtermTheme } from "../src/lib/terminalThemes.ts";
+
+assert.equal(clampSidebarWidth(100, 1440), SIDEBAR_MIN_WIDTH);
+assert.equal(clampSidebarWidth(9999, 1440), SIDEBAR_DEFAULT_MAX_WIDTH);
+assert.equal(clampSidebarWidth(410, 1440), 410);
+assert.equal(clampSidebarWidth(9999, 1024), 540);
+
+assert.equal(clampFilePanelWidth(50, 900), FILE_PANEL_MIN_WIDTH);
+assert.equal(clampFilePanelWidth(250, 600), 250);
+assert.equal(clampFilePanelWidth(9999, 1200), FILE_PANEL_DEFAULT_MAX_WIDTH);
+assert.equal(clampFilePanelWidth(9999, 600), 280); // leave at least 320px for the terminal
+
+assert.equal(defaultAiPanelWidth(1320), 317);
+assert.equal(clampAiPanelWidth(50, 900), AI_PANEL_MIN_WIDTH);
+assert.equal(clampAiPanelWidth(340, 900), 340);
+assert.equal(clampAiPanelWidth(9999, 1200), AI_PANEL_DEFAULT_MAX_WIDTH);
+assert.equal(clampAiPanelWidth(9999, 600), 280); // leave at least 320px for the terminal
+
+assert.deepEqual(normalizeBackgroundOptions(null), APP_BACKGROUND_DEFAULTS);
+assert.deepEqual(normalizeBackgroundOptions({ opacity: 999, blur: -4, dim: 200, fit: "contain" }), {
+  enabled: true,
+  opacity: 100,
+  blur: 0,
+  dim: 85,
+  fit: "contain",
+});
+assert.deepEqual(normalizeBackgroundOptions({ opacity: 0, blur: 16, dim: 0, fit: "weird" }), {
+  enabled: true,
+  opacity: 10,
+  blur: 16,
+  dim: 0,
+  fit: "cover",
+});
+assert.equal(normalizeBackgroundOptions({ enabled: false }).enabled, false);
+assert.equal(isAppBackgroundActive({ dataUrl: "data:image/webp;base64,AAAA", enabled: true }), true);
+assert.equal(isAppBackgroundActive({ dataUrl: "data:image/webp;base64,AAAA", enabled: false }), false);
+assert.equal(isAppBackgroundActive({ dataUrl: null, enabled: true }), false);
+assert.equal(TERMINAL_BACKGROUND_ALPHA < 1, true);
+assert.equal(isBackgroundImageDataUrl("data:image/webp;base64," + "A".repeat(40)), true);
+assert.equal(isBackgroundImageDataUrl("javascript:alert(1)"), false);
+assert.equal(isBackgroundImageDataUrl("data:text/html;base64,AAAA"), false);
+
+const palette = TERMINAL_PALETTE_PRESETS[0];
+assert.equal(terminalXtermTheme(palette).background, palette.colors.background);
+const translucent = terminalXtermTheme(palette, 0.78);
+assert.match(translucent.background, /^rgba\(\d+, \d+, \d+, 0\.78\)$/);
+
+console.log("ui preferences: pane clamping, background normalization, translucent terminal theme passed");

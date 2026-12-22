@@ -1,0 +1,45 @@
+[package]
+name = "ferro-ssh"
+version = "0.9.3"
+description = "Ferro SSH - a fast, secure cross-platform SSH terminal"
+authors = ["Ferro SSH"]
+edition = "2021"
+
+[lib]
+name = "ferro_ssh_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net", "fs"] }
+russh = { version = "0.66.2", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
+russh-sftp = "4.0.0"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+ring = "0.17"
+zeroize = "1"
+reqwest = { version = "0.13.5", features = ["json"] }
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4.0"
+
+[target."cfg(target_os = \"windows\")".dependencies]
+keyring = { version = "3.6.3", features = ["windows-native"] }
+
+[target."cfg(target_os = \"macos\")".dependencies]
+keyring = { version = "3.6.3", features = ["apple-native"] }
+
+[target."cfg(target_os = \"linux\")".dependencies]
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
