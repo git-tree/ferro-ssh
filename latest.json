@@ -1,11 +1,15 @@
 {
-  "version": "0.9.5",
-  "notes": "安装和升级会请求管理员权限，升级时显示下载进度，卸载时删除安装目录。",
-  "pub_date": "2026-12-23T06:18:11Z",
+  "version": "0.9.6",
+  "notes": "关闭软件时会弹出确认框。",
+  "pub_date": "2026-12-23T07:33:10Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEdQRTRLb1QrOHorWjBDMTZsNUVnV0VPa3czT1dXWGRUaE1KT1BuNlZ5cmpId3AyNU8xWkdWOWJaK0U1bVA0RnJ0b1NTLzd4K013eVFERDQzUHhMb0FJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA2Njg3CWZpbGU6RmVycm8gU1NIXzAuOS41X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuNQphN0FzQmhZTDlGaDBmZkI0Szkzc0ZIRFJuRGdmaTY5TzdoSytXeWhrTjNIU3c1ejRwSittRE1FN1ZGSFFtRUxhNTV5YmRnSGxMcEljS3owTVhXMVRCUT09Cg==",
-      "url": "https://github.com/git-tree/ferro-ssh/releases/download/v0.9.5/Ferro-SSH-Setup-x64.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEE0bmE4bG1ubE9jR05lbmRLVVN3b1BMMDA5U0hzUndxUm12WVNqS3N3TUhFaUJsNHpHMWpNVDFPYUdWQjZnbWV0SkJvUWlsSEtMK2c5N3JpSWJ5emdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDExMTg3CWZpbGU6RmVycm8gU1NIXzAuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuNgo4a2VUYjd1ZC83S3J3U3M1VmJFN2ptc2ZKV0ZOcjhKNVB2U01pNi8wY3VORit6ZWdmdm4ydUN1L2dGYlpuU0hYTk1xRGdsNnU0QTRid0thRXNScllBZz09Cg==",
+      "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEE0bmE4bG1ubE9jR05lbmRLVVN3b1BMMDA5U0hzUndxUm12WVNqS3N3TUhFaUJsNHpHMWpNVDFPYUdWQjZnbWV0SkJvUWlsSEtMK2c5N3JpSWJ5emdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDExMTg3CWZpbGU6RmVycm8gU1NIXzAuOS42X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuNgo4a2VUYjd1ZC83S3J3U3M1VmJFN2ptc2ZKV0ZOcjhKNVB2U01pNi8wY3VORit6ZWdmdm4ydUN1L2dGYlpuU0hYTk1xRGdsNnU0QTRid0thRXNScllBZz09Cg==",
+      "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
     }
   }
 }
