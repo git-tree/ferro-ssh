@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   busyLabel?: string;
   tone?: "danger" | "primary";
+  extra?: ReactNode;
   onCancel: () => void;
   onConfirm: () => Promise<void>;
 }
@@ -18,6 +19,7 @@ export default function ConfirmDialog({
   confirmLabel,
   busyLabel = "处理中…",
   tone = "primary",
+  extra,
   onCancel,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -59,6 +61,7 @@ export default function ConfirmDialog({
           <div className="confirm-copy">
             <h2>{title}</h2>
             <div className="confirm-description">{description}</div>
+            {extra}
           </div>
           <button type="button" className="modal-close" onClick={onCancel} disabled={busy} aria-label="关闭">
             <X size={18} />

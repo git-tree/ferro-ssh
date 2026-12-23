@@ -4,7 +4,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 它强调四件事：**占用资源低**、**响应快**、**界面好看**，以及让 AI 先看懂当前终端。
 
-当前版本 **0.9.4**。
+当前版本 **0.9.5**。安装和升级会请求管理员权限，升级时会显示下载进度。
 
 [![Release](https://img.shields.io/github/v/release/git-tree/ferro-ssh?label=release)](https://github.com/git-tree/ferro-ssh/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

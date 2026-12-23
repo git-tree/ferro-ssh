@@ -2386,6 +2386,10 @@ input:focus-visible {
   font-weight: 600;
 }
 
+.confirm-copy .update-progress {
+  margin-top: 12px;
+}
+
 .confirm-subtext {
   display: inline-block;
   margin-top: 5px;

@@ -19,7 +19,7 @@ export async function readAppVersion(): Promise<string> {
   try {
     return await getVersion();
   } catch {
-    return "0.9.4";
+    return "0.9.5";
   }
 }
 
@@ -40,6 +40,9 @@ function friendlyUpdateError(error: unknown): Error {
   }
   if (/signature|minisign|verify/i.test(raw)) {
     return new Error("更新包签名校验失败，已停止安装");
+  }
+  if (/access denied|os error 5|os error 1223|elevation|administrator|拒绝访问|cancelled by user|canceled by user/i.test(raw)) {
+    return new Error("升级需要管理员权限，请在 Windows 提示中允许后再试");
   }
   return error instanceof Error ? error : new Error(raw);
 }

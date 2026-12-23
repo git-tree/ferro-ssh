@@ -1,5 +1,6 @@
 import { Download, LoaderCircle, RefreshCw } from "lucide-react";
 import type { AppUpdateInfo, AppUpdateProgress } from "../lib/appUpdate";
+import UpdateProgressBar from "./UpdateProgressBar";
 
 interface UpdateSettingsPanelProps {
   currentVersion: string;
@@ -12,12 +13,6 @@ interface UpdateSettingsPanelProps {
   onInstall: () => void;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
 export default function UpdateSettingsPanel({
   currentVersion,
   update,
@@ -28,11 +23,6 @@ export default function UpdateSettingsPanel({
   onCheck,
   onInstall,
 }: UpdateSettingsPanelProps) {
-  const percent =
-    progress && progress.total && progress.total > 0
-      ? Math.min(100, Math.round((progress.downloaded / progress.total) * 100))
-      : null;
-
   return (
     <div className="settings-section update-settings-card">
       <div className="settings-section-head">
@@ -45,7 +35,7 @@ export default function UpdateSettingsPanel({
         </div>
       </div>
       <p className="settings-section-copy">
-        启动后会自动检查 GitHub 发布的新版本。发现更新后可在这里下载并安装，安装完成后 Ferro SSH
+        启动后会自动检查 GitHub 发布的新版本。发现更新后可在这里下载并安装，安装和升级都会请求管理员权限，完成后 Ferro SSH
         会重新启动。当前已打开的 SSH 会话会在升级时断开。
       </p>
       <div className="update-settings-actions">
@@ -78,21 +68,7 @@ export default function UpdateSettingsPanel({
           <p>{update.notes}</p>
         </div>
       )}
-      {installing && (
-        <div className="update-progress">
-          <div className="update-progress-bar">
-            <span style={{ width: `${percent ?? 12}%` }} />
-          </div>
-          <small>
-            {progress
-              ? progress.total
-                ? `${formatBytes(progress.downloaded)} / ${formatBytes(progress.total)}`
-                : `已下载 ${formatBytes(progress.downloaded)}`
-              : "正在准备下载…"}
-            {percent !== null ? ` · ${percent}%` : ""}
-          </small>
-        </div>
-      )}
+      {installing && <UpdateProgressBar progress={progress} />}
     </div>
   );
 }

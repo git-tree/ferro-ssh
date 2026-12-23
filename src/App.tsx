@@ -18,6 +18,7 @@ import QuickCommandsPanel from "./components/QuickCommandsPanel";
 import ServerStatusPanel from "./components/ServerStatusPanel";
 import SettingsModal, { type SettingsTab } from "./components/SettingsModal";
 import UpdateBanner from "./components/UpdateBanner";
+import UpdateProgressBar from "./components/UpdateProgressBar";
 import Sidebar from "./components/Sidebar";
 import TabBar from "./components/TabBar";
 import TerminalPane from "./components/TerminalPane";
@@ -2027,15 +2028,18 @@ export default function App() {
           title={`升级到 v${availableUpdate.version}？`}
           description={
             <>
-              将下载并安装新版本，完成后 Ferro SSH 会重新启动。
+              将下载并安装新版本，完成后 Ferro SSH 会重新启动。安装过程会请求管理员权限。
               <br />
               <span className="confirm-subtext">当前已打开的 SSH 会话会断开，请先确认没有未保存的远程编辑。</span>
             </>
           }
+          extra={updateInstalling ? <UpdateProgressBar progress={updateProgress} /> : null}
           confirmLabel="开始升级"
           busyLabel="正在升级…"
           tone="primary"
-          onCancel={() => setUpdateInstallPrompt(false)}
+          onCancel={() => {
+            if (!updateInstalling) setUpdateInstallPrompt(false);
+          }}
           onConfirm={confirmInstallUpdate}
         />
       )}

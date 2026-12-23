@@ -30,5 +30,32 @@ assert.ok(
   config.plugins.updater.endpoints.includes("https://cuishusen.top/update/latest.json"),
   "updater should keep the existing official HTTPS manifest as a fallback",
 );
+assert.equal(
+  config.bundle?.windows?.nsis?.installMode,
+  "currentUser",
+  "Windows installer should keep current-user install locations so existing copies upgrade in place",
+);
+assert.equal(
+  config.bundle?.windows?.nsis?.template,
+  "windows/installer.nsi",
+  "Windows installer should use the admin-required NSIS template",
+);
+
+const installerTemplate = readFileSync(new URL("../src-tauri/windows/installer.nsi", import.meta.url), "utf8");
+assert.match(
+  installerTemplate,
+  /!if "\$\{INSTALLMODE\}" == "currentUser"[\s\S]*RequestExecutionLevel admin/,
+  "current-user installer must still request administrator rights",
+);
+assert.doesNotMatch(
+  installerTemplate,
+  /!if "\$\{INSTALLMODE\}" == "currentUser"\s+RequestExecutionLevel user/,
+  "current-user installer must not stay at user execution level",
+);
+assert.match(
+  installerTemplate,
+  /\$\{If\} \$UpdateMode <> 1\s+RMDir \/r "\$INSTDIR"/,
+  "full uninstall must recursively delete the install directory",
+);
 
 console.log(`tauri config: dragDropEnabled=false, version ${config.version}`);
