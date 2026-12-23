@@ -1,8 +1,10 @@
-/** Persisted pane widths for the resizable connection center, SFTP browser, and AI assistant. */
+/** Persisted pane widths for the resizable workspace panels. */
 
 export const SIDEBAR_WIDTH_STORAGE_KEY = "ferro.sidebarWidth.v1";
 export const FILE_PANEL_WIDTH_STORAGE_KEY = "ferro.filePanelWidth.v1";
 export const AI_PANEL_WIDTH_STORAGE_KEY = "ferro.aiPanelWidth.v1";
+export const STATUS_PANEL_WIDTH_STORAGE_KEY = "ferro.statusPanelWidth.v1";
+export const QUICK_COMMANDS_WIDTH_STORAGE_KEY = "ferro.quickCommandsWidth.v1";
 
 export const SIDEBAR_MIN_WIDTH = 240;
 export const SIDEBAR_DEFAULT_MAX_WIDTH = 540;
@@ -10,6 +12,11 @@ export const FILE_PANEL_MIN_WIDTH = 220;
 export const FILE_PANEL_DEFAULT_MAX_WIDTH = 560;
 export const AI_PANEL_MIN_WIDTH = 280;
 export const AI_PANEL_DEFAULT_MAX_WIDTH = 560;
+export const STATUS_PANEL_MIN_WIDTH = 260;
+export const STATUS_PANEL_DEFAULT_MAX_WIDTH = 560;
+export const QUICK_COMMANDS_MIN_WIDTH = 240;
+export const QUICK_COMMANDS_DEFAULT_WIDTH = 320;
+export const QUICK_COMMANDS_DEFAULT_MAX_WIDTH = 560;
 export const MIN_TERMINAL_WIDTH = 320;
 
 export function clampSidebarWidth(value: number, viewportWidth: number): number {
@@ -44,6 +51,32 @@ export function clampAiPanelWidth(value: number, workspaceRowWidth: number): num
   return Math.round(Math.min(max, Math.max(AI_PANEL_MIN_WIDTH, safeValue)));
 }
 
+export function defaultStatusPanelWidth(viewportWidth: number): number {
+  const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1320;
+  return Math.round(Math.min(372, Math.max(306, safeViewport * 0.25)));
+}
+
+export function clampStatusPanelWidth(value: number, maxWidth: number): number {
+  const max = Math.max(
+    STATUS_PANEL_MIN_WIDTH,
+    Math.min(STATUS_PANEL_DEFAULT_MAX_WIDTH, Number.isFinite(maxWidth) ? maxWidth : STATUS_PANEL_DEFAULT_MAX_WIDTH),
+  );
+  const safeValue = Number.isFinite(value) ? value : STATUS_PANEL_MIN_WIDTH;
+  return Math.round(Math.min(max, Math.max(STATUS_PANEL_MIN_WIDTH, safeValue)));
+}
+
+export function clampQuickCommandsWidth(value: number, maxWidth: number): number {
+  const max = Math.max(
+    QUICK_COMMANDS_MIN_WIDTH,
+    Math.min(
+      QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
+      Number.isFinite(maxWidth) ? maxWidth : QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
+    ),
+  );
+  const safeValue = Number.isFinite(value) ? value : QUICK_COMMANDS_DEFAULT_WIDTH;
+  return Math.round(Math.min(max, Math.max(QUICK_COMMANDS_MIN_WIDTH, safeValue)));
+}
+
 function readStoredWidth(key: string): number | null {
   if (typeof localStorage === "undefined") return null;
   try {
@@ -66,6 +99,14 @@ export function readFilePanelWidth(): number | null {
 
 export function readAiPanelWidth(): number | null {
   return readStoredWidth(AI_PANEL_WIDTH_STORAGE_KEY);
+}
+
+export function readStatusPanelWidth(): number | null {
+  return readStoredWidth(STATUS_PANEL_WIDTH_STORAGE_KEY);
+}
+
+export function readQuickCommandsWidth(): number | null {
+  return readStoredWidth(QUICK_COMMANDS_WIDTH_STORAGE_KEY);
 }
 
 export function saveSidebarWidth(width: number): void {
@@ -92,6 +133,22 @@ export function saveAiPanelWidth(width: number): void {
   }
 }
 
+export function saveStatusPanelWidth(width: number): void {
+  try {
+    localStorage.setItem(STATUS_PANEL_WIDTH_STORAGE_KEY, String(Math.round(width)));
+  } catch {
+    // Resizing still works for the current session when storage is unavailable.
+  }
+}
+
+export function saveQuickCommandsWidth(width: number): void {
+  try {
+    localStorage.setItem(QUICK_COMMANDS_WIDTH_STORAGE_KEY, String(Math.round(width)));
+  } catch {
+    // Resizing still works for the current session when storage is unavailable.
+  }
+}
+
 export function clearSidebarWidth(): void {
   try {
     localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
@@ -111,6 +168,22 @@ export function clearFilePanelWidth(): void {
 export function clearAiPanelWidth(): void {
   try {
     localStorage.removeItem(AI_PANEL_WIDTH_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+export function clearStatusPanelWidth(): void {
+  try {
+    localStorage.removeItem(STATUS_PANEL_WIDTH_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+export function clearQuickCommandsWidth(): void {
+  try {
+    localStorage.removeItem(QUICK_COMMANDS_WIDTH_STORAGE_KEY);
   } catch {
     // Ignore unavailable storage.
   }

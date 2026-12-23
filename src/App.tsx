@@ -61,22 +61,36 @@ import {
   AI_PANEL_MIN_WIDTH,
   clearAiPanelWidth,
   clearFilePanelWidth,
+  clearQuickCommandsWidth,
   clearSidebarWidth,
+  clearStatusPanelWidth,
   clampAiPanelWidth,
   clampFilePanelWidth,
+  clampQuickCommandsWidth,
   clampSidebarWidth,
+  clampStatusPanelWidth,
   defaultAiPanelWidth,
+  defaultStatusPanelWidth,
   FILE_PANEL_DEFAULT_MAX_WIDTH,
   FILE_PANEL_MIN_WIDTH,
   MIN_TERMINAL_WIDTH,
+  QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
+  QUICK_COMMANDS_DEFAULT_WIDTH,
+  QUICK_COMMANDS_MIN_WIDTH,
   readAiPanelWidth,
   readFilePanelWidth,
+  readQuickCommandsWidth,
   readSidebarWidth,
+  readStatusPanelWidth,
   saveAiPanelWidth,
   saveFilePanelWidth,
+  saveQuickCommandsWidth,
   saveSidebarWidth,
+  saveStatusPanelWidth,
   SIDEBAR_DEFAULT_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
+  STATUS_PANEL_DEFAULT_MAX_WIDTH,
+  STATUS_PANEL_MIN_WIDTH,
 } from "./lib/layoutPreferences";
 import { parseSshCommand } from "./lib/quickConnect";
 import {
@@ -292,6 +306,8 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(readSidebarWidth);
   const [filePanelWidth, setFilePanelWidth] = useState<number | null>(readFilePanelWidth);
   const [aiPanelWidth, setAiPanelWidth] = useState<number | null>(readAiPanelWidth);
+  const [statusPanelWidth, setStatusPanelWidth] = useState<number | null>(readStatusPanelWidth);
+  const [quickCommandsWidth, setQuickCommandsWidth] = useState<number | null>(readQuickCommandsWidth);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [appBackground, setAppBackground] = useState<AppBackgroundSettings>(loadAppBackground);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
@@ -1478,10 +1494,35 @@ export default function App() {
     aiPanelWidth ?? defaultAiPanelWidth(viewportWidth),
     availableForAiPanel,
   );
+  const availableForStatusPanel = Math.max(
+    STATUS_PANEL_MIN_WIDTH,
+    workspaceAvailableWidth - reservedFileWidth - MIN_TERMINAL_WIDTH,
+  );
+  const statusPanelMaxWidth = Math.min(
+    STATUS_PANEL_DEFAULT_MAX_WIDTH,
+    Math.max(STATUS_PANEL_MIN_WIDTH, availableForStatusPanel),
+  );
+  const effectiveStatusPanelWidth = clampStatusPanelWidth(
+    statusPanelWidth ?? defaultStatusPanelWidth(viewportWidth),
+    statusPanelMaxWidth,
+  );
+  const reservedContentWidth = terminalWorkspaceActive ? MIN_TERMINAL_WIDTH : 240;
+  const availableForQuickCommands = Math.max(
+    QUICK_COMMANDS_MIN_WIDTH,
+    workspaceAvailableWidth - reservedFileWidth - reservedContentWidth,
+  );
+  const quickCommandsMaxWidth = Math.min(
+    QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
+    Math.max(QUICK_COMMANDS_MIN_WIDTH, availableForQuickCommands),
+  );
+  const effectiveQuickCommandsWidth = clampQuickCommandsWidth(
+    quickCommandsWidth ?? QUICK_COMMANDS_DEFAULT_WIDTH,
+    quickCommandsMaxWidth,
+  );
   const sidePanelEstimate =
     (aiPanelOpen && terminalWorkspaceActive ? effectiveAiPanelWidth : 0) +
-    (serverStatusOpen && terminalWorkspaceActive ? 350 : 0) +
-    (quickCommandsOpen ? 320 : 0);
+    (serverStatusOpen && terminalWorkspaceActive ? effectiveStatusPanelWidth : 0) +
+    (quickCommandsOpen ? effectiveQuickCommandsWidth : 0);
   const availableForFilePanel = Math.max(
     FILE_PANEL_MIN_WIDTH,
     workspaceAvailableWidth - sidePanelEstimate,
@@ -1496,10 +1537,13 @@ export default function App() {
   );
   const shellStyle = {
     "--sidebar-width": `${effectiveSidebarWidth}px`,
+    "--status-panel-width": `${effectiveStatusPanelWidth}px`,
+    "--quick-commands-width": `${effectiveQuickCommandsWidth}px`,
   } as CSSProperties;
   const workspaceRowStyle = {
     "--file-panel-width": `${effectiveFilePanelWidth}px`,
     "--ai-panel-width": `${effectiveAiPanelWidth}px`,
+    "--status-panel-width": `${effectiveStatusPanelWidth}px`,
   } as CSSProperties;
   const backgroundActive = isAppBackgroundActive(appBackground);
   const terminalBackgroundAlpha = backgroundActive ? TERMINAL_BACKGROUND_ALPHA : 1;
@@ -1849,6 +1893,27 @@ export default function App() {
               </>
             )}
             {serverStatusOpen && terminalWorkspaceActive && (
+              <>
+                <ResizeHandle
+                  className="status-panel-resize-handle"
+                  label="调整服务器状态宽度"
+                  value={effectiveStatusPanelWidth}
+                  min={STATUS_PANEL_MIN_WIDTH}
+                  max={statusPanelMaxWidth}
+                  invert
+                  onChange={(next) =>
+                    setStatusPanelWidth(clampStatusPanelWidth(next, statusPanelMaxWidth))
+                  }
+                  onCommit={(next) => {
+                    const clamped = clampStatusPanelWidth(next, statusPanelMaxWidth);
+                    setStatusPanelWidth(clamped);
+                    saveStatusPanelWidth(clamped);
+                  }}
+                  onReset={() => {
+                    setStatusPanelWidth(null);
+                    clearStatusPanelWidth();
+                  }}
+                />
               <ServerStatusPanel
                 connectionId={activeMonitorConnectionId}
                 connectionName={
@@ -1863,9 +1928,31 @@ export default function App() {
                 connected={monitorSessionConnected}
                 onClose={() => setServerStatusOpen(false)}
               />
+              </>
             )}
           </div>
           {quickCommandsOpen && (
+            <>
+                <ResizeHandle
+                  className="quick-commands-resize-handle"
+                  label="调整快捷指令宽度"
+                  value={effectiveQuickCommandsWidth}
+                  min={QUICK_COMMANDS_MIN_WIDTH}
+                  max={quickCommandsMaxWidth}
+                  invert
+                  onChange={(next) =>
+                    setQuickCommandsWidth(clampQuickCommandsWidth(next, quickCommandsMaxWidth))
+                  }
+                  onCommit={(next) => {
+                    const clamped = clampQuickCommandsWidth(next, quickCommandsMaxWidth);
+                    setQuickCommandsWidth(clamped);
+                    saveQuickCommandsWidth(clamped);
+                  }}
+                  onReset={() => {
+                    setQuickCommandsWidth(null);
+                    clearQuickCommandsWidth();
+                  }}
+                />
             <QuickCommandsPanel
               commands={quickCommands}
               canSend={Boolean(activeFocusedSession?.status === "connected")}
@@ -1876,6 +1963,7 @@ export default function App() {
               onDelete={setQuickCommandDeleteTarget}
               onClose={() => setQuickCommandsOpen(false)}
             />
+            </>
           )}
         </div>
       </main>

@@ -9,14 +9,22 @@ import {
 import {
   clampAiPanelWidth,
   clampFilePanelWidth,
+  clampQuickCommandsWidth,
   clampSidebarWidth,
+  clampStatusPanelWidth,
   defaultAiPanelWidth,
+  defaultStatusPanelWidth,
   AI_PANEL_DEFAULT_MAX_WIDTH,
   AI_PANEL_MIN_WIDTH,
   FILE_PANEL_DEFAULT_MAX_WIDTH,
   FILE_PANEL_MIN_WIDTH,
+  QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
+  QUICK_COMMANDS_DEFAULT_WIDTH,
+  QUICK_COMMANDS_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
   SIDEBAR_DEFAULT_MAX_WIDTH,
+  STATUS_PANEL_DEFAULT_MAX_WIDTH,
+  STATUS_PANEL_MIN_WIDTH,
 } from "../src/lib/layoutPreferences.ts";
 import { TERMINAL_PALETTE_PRESETS, terminalXtermTheme } from "../src/lib/terminalThemes.ts";
 
@@ -35,6 +43,17 @@ assert.equal(clampAiPanelWidth(50, 900), AI_PANEL_MIN_WIDTH);
 assert.equal(clampAiPanelWidth(340, 900), 340);
 assert.equal(clampAiPanelWidth(9999, 1200), AI_PANEL_DEFAULT_MAX_WIDTH);
 assert.equal(clampAiPanelWidth(9999, 600), 280); // leave at least 320px for the terminal
+
+assert.equal(defaultStatusPanelWidth(1320), 330);
+assert.equal(clampStatusPanelWidth(50, 900), STATUS_PANEL_MIN_WIDTH);
+assert.equal(clampStatusPanelWidth(340, 900), 340);
+assert.equal(clampStatusPanelWidth(9999, 1200), STATUS_PANEL_DEFAULT_MAX_WIDTH);
+assert.equal(clampStatusPanelWidth(9999, 300), 300);
+
+assert.equal(clampQuickCommandsWidth(50, 900), QUICK_COMMANDS_MIN_WIDTH);
+assert.equal(clampQuickCommandsWidth(QUICK_COMMANDS_DEFAULT_WIDTH, 900), QUICK_COMMANDS_DEFAULT_WIDTH);
+assert.equal(clampQuickCommandsWidth(9999, 1200), QUICK_COMMANDS_DEFAULT_MAX_WIDTH);
+assert.equal(clampQuickCommandsWidth(9999, 280), 280);
 
 assert.deepEqual(normalizeBackgroundOptions(null), APP_BACKGROUND_DEFAULTS);
 assert.deepEqual(normalizeBackgroundOptions({ opacity: 999, blur: -4, dim: 200, fit: "contain" }), {
