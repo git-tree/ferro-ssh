@@ -41,6 +41,7 @@ import type {
   AiSettingsInput,
   AiSettingsView,
   Theme,
+  ThemePreference,
 } from "../types";
 
 export type SettingsTab = "appearance" | "backup" | "ai" | "update";
@@ -48,13 +49,14 @@ export type SettingsTab = "appearance" | "backup" | "ai" | "update";
 interface SettingsModalProps {
   initialTab?: SettingsTab;
   theme: Theme;
+  themePreference: ThemePreference;
   appIcon: TtyFaceMood;
   onSelectAppIcon: (mood: TtyFaceMood) => void;
   palettePreference: TerminalPalettePreference;
   currentPalette: TerminalPalette;
   highlightEnabled: number;
   highlightTotal: number;
-  onSelectTheme: (theme: Theme) => void;
+  onSelectTheme: (theme: ThemePreference) => void;
   onSelectPalette: (preference: TerminalPalettePreference) => void;
   onOpenPalette: () => void;
   onOpenBackup: () => void;
@@ -121,6 +123,7 @@ function formatTime(value: number | null): string {
 export default function SettingsModal({
   initialTab = "appearance",
   theme,
+  themePreference,
   appIcon,
   onSelectAppIcon,
   palettePreference,
@@ -336,6 +339,7 @@ export default function SettingsModal({
               <div className="settings-body appearance-settings">
                 <ThemeQuickMenu
                   theme={theme}
+                  themePreference={themePreference}
                   palettePreference={palettePreference}
                   currentPalette={currentPalette}
                   onSelectTheme={onSelectTheme}
@@ -523,7 +527,7 @@ export default function SettingsModal({
                 <div className="settings-info-strip">
                   <Info size={15} />
                   <span>
-                    右上角的主题按钮单击即可切换暗色 / 亮色；长按约 0.5 秒打开快速主题面板。
+                    默认跟随系统外观。右上角的主题按钮单击即可切换暗色 / 亮色；长按约 0.5 秒打开快速主题面板，可改回跟随系统。
                     终端配色与输出高亮（{highlightEnabled} / {highlightTotal} 条规则已启用）在同一个外观入口中管理。
                   </span>
                 </div>

@@ -36,6 +36,12 @@ import {
 } from "./lib/appUpdate";
 import { readDefaultAppIcon, writeDefaultAppIcon } from "./lib/appIcon";
 import {
+  readSystemTheme,
+  readThemePreference,
+  resolveTheme,
+  writeThemePreference,
+} from "./lib/appTheme";
+import {
   commandPayload,
   readQuickCommands,
   removeQuickCommand,
@@ -123,6 +129,7 @@ import type {
   SessionStatus,
   TabInfo as TerminalTab,
   Theme,
+  ThemePreference,
   WorkspaceTab,
 } from "./types";
 
@@ -155,14 +162,6 @@ function createTerminalTab(connection: Connection, groupId: string | null = null
     status: "connecting",
     statusMessage: "正在准备终端…",
   };
-}
-
-function readInitialTheme(): Theme {
-  try {
-    return localStorage.getItem("ferro.theme") === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
 }
 
 function localDayString(date = new Date()): string {
@@ -256,7 +255,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [tabs, setTabs] = useState<WorkspaceTab[]>([HOME_TAB]);
   const [activeId, setActiveId] = useState<string | null>("home");
-  const [theme, setTheme] = useState<Theme>(readInitialTheme);
+  const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
+  const [systemTheme, setSystemTheme] = useState<Theme>(readSystemTheme);
+  const theme = resolveTheme(themePreference, systemTheme);
   const [defaultAppIcon, setDefaultAppIcon] = useState<TtyFaceMood>(readDefaultAppIcon);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [folderModal, setFolderModal] = useState<FolderModalState | null>(null);
@@ -490,20 +491,24 @@ export default function App() {
   }, [runUpdateCheck]);
 
   useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const syncSystemTheme = () => setSystemTheme(media.matches ? "light" : "dark");
+    syncSystemTheme();
+    media.addEventListener("change", syncSystemTheme);
+    return () => media.removeEventListener("change", syncSystemTheme);
+  }, []);
+
+  useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", theme === "light" ? "#f3f6fa" : "#0a0d13");
-    try {
-      localStorage.setItem("ferro.theme", theme);
-    } catch {
-      // Theme persistence is a convenience only.
-    }
+    writeThemePreference(themePreference);
     void getCurrentWindow()
-      .setTheme(theme)
+      .setTheme(themePreference === "system" ? null : theme)
       .catch(() => undefined);
-  }, [theme]);
+  }, [theme, themePreference]);
 
   useEffect(() => {
     writeDefaultAppIcon(defaultAppIcon);
@@ -861,7 +866,10 @@ export default function App() {
       setAutoBackups(await api.listAutoBackups());
       pushToast(
         `已从自动备份恢复：新增 ${result.importedConnections} 个连接、${result.importedFolders} 个文件夹` +
-          (result.importedSecrets > 0 ? `、${result.importedSecrets} 项凭据` : ""),
+          (result.importedSecrets > 0 ? `、${result.importedSecrets} 项凭据` : "") +
+          (result.restoredFolderAssignments > 0
+            ? `，恢复 ${result.restoredFolderAssignments} 个连接的文件夹位置`
+            : ""),
         "success",
       );
       return true;
@@ -1650,9 +1658,10 @@ export default function App() {
           broadcastEnabled={broadcastActive}
           onToggleBroadcast={toggleBroadcast}
           theme={theme}
+          themePreference={themePreference}
           terminalPalette={terminalPalette}
           palettePreference={palettePreference}
-          onSelectTheme={setTheme}
+          onSelectTheme={setThemePreference}
           onSelectPalettePreference={setPalettePreference}
           onOpenPalette={() => setPaletteModalOpen(true)}
           onOpenSettings={() => {
@@ -2169,13 +2178,14 @@ export default function App() {
       <SettingsModal
         initialTab={settingsInitialTab}
         theme={theme}
+        themePreference={themePreference}
         appIcon={defaultAppIcon}
         onSelectAppIcon={setDefaultAppIcon}
           palettePreference={palettePreference}
           currentPalette={terminalPalette}
           highlightEnabled={highlightRules.filter((rule) => rule.enabled).length}
           highlightTotal={highlightRules.length}
-          onSelectTheme={setTheme}
+          onSelectTheme={setThemePreference}
           onSelectPalette={setPalettePreference}
           onOpenPalette={() => {
             setSettingsOpen(false);

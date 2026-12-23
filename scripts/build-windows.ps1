@@ -44,6 +44,26 @@ if ($Dev) {
     }
     & $pnpmCommand.Source tauri build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    & (Join-Path $PSScriptRoot 'write-update-manifest.ps1')
+    $nsisDir = Join-Path $root 'src-tauri\target\release\bundle\nsis'
+    $liteSetup = Get-ChildItem $nsisDir -Filter '*setup.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $liteSetup) { throw 'Lightweight NSIS installer was not found' }
+    $liteCopy = Join-Path $nsisDir 'Ferro-SSH-Setup-x64.exe'
+    Copy-Item $liteSetup.FullName $liteCopy -Force
+    if (Test-Path "$($liteSetup.FullName).sig") {
+        Copy-Item "$($liteSetup.FullName).sig" "$liteCopy.sig" -Force
+    }
+    & $pnpmCommand.Source tauri build --bundles nsis --config 'src-tauri/tauri.offline.conf.json'
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $fullSetup = Get-ChildItem $nsisDir -Filter '*setup.exe' |
+        Where-Object { $_.Name -ne 'Ferro-SSH-Setup-x64.exe' } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if (-not $fullSetup) { throw 'Full NSIS installer was not found' }
+    $fullCopy = Join-Path $nsisDir 'Ferro-SSH-Full-Setup-x64.exe'
+    Copy-Item $fullSetup.FullName $fullCopy -Force
+    if (Test-Path "$($fullSetup.FullName).sig") {
+        Copy-Item "$($fullSetup.FullName).sig" "$fullCopy.sig" -Force
+    }
+    & (Join-Path $PSScriptRoot 'write-update-manifest.ps1') -SetupPath $liteCopy
 }
 exit $LASTEXITCODE

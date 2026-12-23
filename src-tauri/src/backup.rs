@@ -16,9 +16,9 @@ use uuid::Uuid;
 use zeroize::Zeroize;
 
 use crate::state::{
-    delete_secret, get_secret, now_millis, persist_connections, persist_folders,
-    persist_known_hosts, set_secret, AppState, AuthType, Connection, Folder, KnownHost,
-    FOLDER_COLORS,
+    delete_secret, get_secret, is_valid_folder_color, now_millis, persist_connections,
+    persist_folders, persist_known_hosts, set_secret, AppState, AuthType, Connection, Folder,
+    KnownHost,
 };
 
 const BACKUP_FORMAT: &str = "ferro-ssh-backup";
@@ -87,6 +87,7 @@ pub struct BackupImportResult {
     pub skipped_folders: usize,
     pub imported_secrets: usize,
     pub imported_known_hosts: usize,
+    pub restored_folder_assignments: usize,
 }
 
 fn validate_new_password(password: &str) -> Result<(), String> {
@@ -216,6 +217,79 @@ fn cleanup_imported_secrets(ids: &[String]) {
     }
 }
 
+fn sanitize_backup_folder(mut folder: Folder, now: u64) -> Option<Folder> {
+    folder.id = folder.id.trim().to_string();
+    folder.name = folder.name.trim().to_string();
+    folder.color = folder.color.trim().to_string();
+    if folder.id.is_empty()
+        || folder.name.is_empty()
+        || folder.name.chars().count() > 40
+        || folder.name.chars().any(char::is_control)
+        || !is_valid_folder_color(&folder.color)
+    {
+        return None;
+    }
+    if folder.created_at == 0 {
+        folder.created_at = now;
+    }
+    Some(folder)
+}
+
+fn resolve_folder_id(folder_id: Option<&str>, known_folder_ids: &HashSet<String>) -> Option<String> {
+    folder_id
+        .map(str::trim)
+        .filter(|id| !id.is_empty() && known_folder_ids.contains(*id))
+        .map(str::to_string)
+}
+
+fn merge_backup_folders(
+    current: Vec<Folder>,
+    backup_folders: Vec<Folder>,
+    now: u64,
+) -> (Vec<Folder>, usize, usize, bool) {
+    let original_ids: Vec<String> = current.iter().map(|folder| folder.id.clone()).collect();
+    let mut folders_by_id: HashMap<String, Folder> = current
+        .into_iter()
+        .map(|folder| (folder.id.clone(), folder))
+        .collect();
+    let mut backup_order = Vec::new();
+    let mut imported_folders = 0usize;
+    let mut skipped_folders = 0usize;
+
+    for folder in backup_folders {
+        let Some(folder) = sanitize_backup_folder(folder, now) else {
+            skipped_folders += 1;
+            continue;
+        };
+        if !backup_order.iter().any(|id| id == &folder.id) {
+            backup_order.push(folder.id.clone());
+        }
+        if folders_by_id.contains_key(&folder.id) {
+            skipped_folders += 1;
+            continue;
+        }
+        folders_by_id.insert(folder.id.clone(), folder);
+        imported_folders += 1;
+    }
+
+    let mut next_folders = Vec::with_capacity(folders_by_id.len());
+    let mut seen = HashSet::new();
+    for id in backup_order.iter().chain(original_ids.iter()) {
+        if seen.insert(id.clone()) {
+            if let Some(folder) = folders_by_id.remove(id) {
+                next_folders.push(folder);
+            }
+        }
+    }
+    next_folders.extend(folders_by_id.into_values());
+    let folders_changed = imported_folders > 0
+        || next_folders
+            .iter()
+            .map(|folder| folder.id.as_str())
+            .ne(original_ids.iter().map(String::as_str));
+    (next_folders, imported_folders, skipped_folders, folders_changed)
+}
+
 #[tauri::command]
 pub fn export_backup(
     app: AppHandle,
@@ -314,43 +388,20 @@ pub fn import_backup(
 
     let state = app.state::<AppState>();
     let now = now_millis();
-    let mut next_folders = state.folders.lock().unwrap().clone();
+    let current_folders = state.folders.lock().unwrap().clone();
     let mut next_connections = state.connections.lock().unwrap().clone();
     let mut next_hosts = state.known_hosts.lock().unwrap().clone();
-    let mut known_folder_ids: HashSet<String> = next_folders.iter().map(|folder| folder.id.clone()).collect();
+    let (next_folders, imported_folders, skipped_folders, folders_changed) =
+        merge_backup_folders(current_folders, payload.folders, now);
+    let known_folder_ids: HashSet<String> = next_folders.iter().map(|folder| folder.id.clone()).collect();
     let mut known_connection_ids: HashSet<String> =
         next_connections.iter().map(|item| item.id.clone()).collect();
     let mut known_host_keys: HashSet<String> = next_hosts.keys().cloned().collect();
 
-    let mut imported_folders = 0usize;
-    let mut skipped_folders = 0usize;
-    for mut folder in payload.folders {
-        folder.id = folder.id.trim().to_string();
-        folder.name = folder.name.trim().to_string();
-        if folder.id.is_empty()
-            || folder.name.is_empty()
-            || folder.name.chars().count() > 40
-            || folder.name.chars().any(char::is_control)
-            || !FOLDER_COLORS.contains(&folder.color.as_str())
-        {
-            skipped_folders += 1;
-            continue;
-        }
-        if known_folder_ids.contains(&folder.id) {
-            skipped_folders += 1;
-            continue;
-        }
-        if folder.created_at == 0 {
-            folder.created_at = now;
-        }
-        known_folder_ids.insert(folder.id.clone());
-        next_folders.push(folder);
-        imported_folders += 1;
-    }
-
     let mut imported_connections = 0usize;
     let mut skipped_connections = 0usize;
     let mut imported_secrets = 0usize;
+    let mut restored_folder_assignments = 0usize;
     let mut touched_secret_ids: Vec<String> = Vec::new();
     for item in payload.connections {
         let BackupConnection {
@@ -389,16 +440,23 @@ pub fn import_backup(
         if connection.name.is_empty() {
             connection.name = format!("{}@{}", connection.username, connection.host);
         }
+        let restored_folder_id =
+            resolve_folder_id(connection.folder_id.as_deref(), &known_folder_ids);
         if known_connection_ids.contains(&connection.id) {
+            if let Some(existing) = next_connections
+                .iter_mut()
+                .find(|item| item.id == connection.id)
+            {
+                if existing.folder_id != restored_folder_id {
+                    existing.folder_id = restored_folder_id;
+                    existing.updated_at = now;
+                    restored_folder_assignments += 1;
+                }
+            }
             skipped_connections += 1;
             continue;
         }
-        connection.folder_id = connection
-            .folder_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|id| known_folder_ids.contains(*id))
-            .map(str::to_string);
+        connection.folder_id = restored_folder_id;
 
         match connection.auth_type {
             AuthType::Password => {
@@ -461,11 +519,11 @@ pub fn import_backup(
         imported_known_hosts += 1;
     }
 
-    if imported_folders > 0 {
+    if folders_changed {
         persist_folders(&app, &next_folders)?;
         *state.folders.lock().unwrap() = next_folders;
     }
-    if imported_connections > 0 {
+    if imported_connections > 0 || restored_folder_assignments > 0 {
         if let Err(error) = persist_connections(&app, &next_connections) {
             cleanup_imported_secrets(&touched_secret_ids);
             return Err(error);
@@ -484,6 +542,7 @@ pub fn import_backup(
         skipped_folders,
         imported_secrets,
         imported_known_hosts,
+        restored_folder_assignments,
     })
 }
 
@@ -521,5 +580,58 @@ mod tests {
     fn short_passwords_are_rejected_for_export() {
         assert!(validate_new_password("short").is_err());
         assert!(validate_new_password("long-enough").is_ok());
+    }
+
+    fn folder(id: &str, name: &str, color: &str) -> Folder {
+        Folder {
+            id: id.into(),
+            name: name.into(),
+            color: color.into(),
+            created_at: 1,
+            updated_at: 1,
+        }
+    }
+
+    #[test]
+    fn restores_hex_colored_folders_and_backup_order() {
+        let current = vec![folder("local", "本地", "mint")];
+        let backup = vec![
+            folder("ops", "运维", "#e4c6d0"),
+            folder("db", "数据库", "#4b64a6"),
+        ];
+        let (next, imported, skipped, changed) = merge_backup_folders(current, backup, 10);
+        assert_eq!(imported, 2);
+        assert_eq!(skipped, 0);
+        assert!(changed);
+        assert_eq!(
+            next.iter().map(|item| item.id.as_str()).collect::<Vec<_>>(),
+            vec!["ops", "db", "local"]
+        );
+        assert_eq!(next[0].color, "#e4c6d0");
+    }
+
+    #[test]
+    fn keeps_existing_folder_but_restores_backup_order() {
+        let current = vec![folder("local", "本地", "mint"), folder("ops", "旧名字", "sky")];
+        let backup = vec![folder("ops", "运维", "#e4c6d0")];
+        let (next, imported, skipped, changed) = merge_backup_folders(current, backup, 10);
+        assert_eq!(imported, 0);
+        assert_eq!(skipped, 1);
+        assert!(changed);
+        assert_eq!(
+            next.iter().map(|item| item.id.as_str()).collect::<Vec<_>>(),
+            vec!["ops", "local"]
+        );
+        assert_eq!(next[0].name, "旧名字");
+    }
+
+    #[test]
+    fn restores_connection_folder_assignment() {
+        let known = HashSet::from(["ops".to_string()]);
+        assert_eq!(
+            resolve_folder_id(Some(" ops "), &known).as_deref(),
+            Some("ops")
+        );
+        assert_eq!(resolve_folder_id(Some("missing"), &known), None);
     }
 }

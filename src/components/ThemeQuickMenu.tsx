@@ -1,23 +1,25 @@
 import { Fragment } from "react";
-import { Check, Moon, Palette, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Palette, Sun } from "lucide-react";
 import {
   TERMINAL_PALETTE_PRESETS,
   type TerminalPalette,
   type TerminalPalettePreference,
 } from "../lib/terminalThemes";
-import type { Theme } from "../types";
+import type { Theme, ThemePreference } from "../types";
 
 interface ThemeQuickMenuProps {
   theme: Theme;
+  themePreference: ThemePreference;
   palettePreference: TerminalPalettePreference;
   currentPalette: TerminalPalette;
-  onSelectTheme: (theme: Theme) => void;
+  onSelectTheme: (theme: ThemePreference) => void;
   onSelectPalette: (preference: TerminalPalettePreference) => void;
   onOpenFull: () => void;
 }
 
 export default function ThemeQuickMenu({
   theme,
+  themePreference,
   palettePreference,
   currentPalette,
   onSelectTheme,
@@ -41,27 +43,39 @@ export default function ThemeQuickMenu({
       <div className="theme-quick-app-row">
         <button
           type="button"
-          className={`theme-choice ${theme === "dark" ? "is-active" : ""}`}
+          className={`theme-choice ${themePreference === "system" ? "is-active" : ""}`}
+          onClick={() => onSelectTheme("system")}
+          aria-pressed={themePreference === "system"}
+        >
+          <span className={`theme-choice-swatch ${theme === "light" ? "theme-choice-light" : "theme-choice-dark"}`}>
+            <Monitor size={14} />
+          </span>
+          <span>跟随系统</span>
+          {themePreference === "system" && <Check size={12} className="theme-choice-check" />}
+        </button>
+        <button
+          type="button"
+          className={`theme-choice ${themePreference === "dark" ? "is-active" : ""}`}
           onClick={() => onSelectTheme("dark")}
-          aria-pressed={theme === "dark"}
+          aria-pressed={themePreference === "dark"}
         >
           <span className="theme-choice-swatch theme-choice-dark">
             <Moon size={14} />
           </span>
           <span>暗色</span>
-          {theme === "dark" && <Check size={12} className="theme-choice-check" />}
+          {themePreference === "dark" && <Check size={12} className="theme-choice-check" />}
         </button>
         <button
           type="button"
-          className={`theme-choice ${theme === "light" ? "is-active" : ""}`}
+          className={`theme-choice ${themePreference === "light" ? "is-active" : ""}`}
           onClick={() => onSelectTheme("light")}
-          aria-pressed={theme === "light"}
+          aria-pressed={themePreference === "light"}
         >
           <span className="theme-choice-swatch theme-choice-light">
             <Sun size={14} />
           </span>
           <span>亮色</span>
-          {theme === "light" && <Check size={12} className="theme-choice-check" />}
+          {themePreference === "light" && <Check size={12} className="theme-choice-check" />}
         </button>
       </div>
 

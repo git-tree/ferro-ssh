@@ -8,7 +8,13 @@
     <script>
       try {
         var ferroTheme = localStorage.getItem("ferro.theme");
-        document.documentElement.dataset.theme = ferroTheme === "light" ? "light" : "dark";
+        var resolvedTheme =
+          ferroTheme === "light" || ferroTheme === "dark"
+            ? ferroTheme
+            : window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark";
+        document.documentElement.dataset.theme = resolvedTheme;
       } catch (error) {
         document.documentElement.dataset.theme = "dark";
       }

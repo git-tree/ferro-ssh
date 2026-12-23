@@ -1,5 +1,6 @@
 export type AuthType = "password" | "key";
 export type Theme = "dark" | "light";
+export type ThemePreference = Theme | "system";
 // Built-in palette tokens (e.g. "mint") or a custom #RRGGBB color.
 export type FolderColor = string;
 
@@ -136,6 +137,7 @@ export interface BackupImportResult {
   skippedFolders: number;
   importedSecrets: number;
   importedKnownHosts: number;
+  restoredFolderAssignments: number;
 }
 
 export interface AutoBackupSettingsView {

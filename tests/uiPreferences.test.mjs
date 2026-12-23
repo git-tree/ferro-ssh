@@ -27,6 +27,7 @@ import {
   STATUS_PANEL_MIN_WIDTH,
 } from "../src/lib/layoutPreferences.ts";
 import { TERMINAL_PALETTE_PRESETS, terminalXtermTheme } from "../src/lib/terminalThemes.ts";
+import { isThemePreference, resolveTheme } from "../src/lib/appTheme.ts";
 
 assert.equal(clampSidebarWidth(100, 1440), SIDEBAR_MIN_WIDTH);
 assert.equal(clampSidebarWidth(9999, 1440), SIDEBAR_DEFAULT_MAX_WIDTH);
@@ -79,9 +80,18 @@ assert.equal(isBackgroundImageDataUrl("data:image/webp;base64," + "A".repeat(40)
 assert.equal(isBackgroundImageDataUrl("javascript:alert(1)"), false);
 assert.equal(isBackgroundImageDataUrl("data:text/html;base64,AAAA"), false);
 
+assert.equal(isThemePreference("system"), true);
+assert.equal(isThemePreference("light"), true);
+assert.equal(isThemePreference("dark"), true);
+assert.equal(isThemePreference("auto"), false);
+assert.equal(resolveTheme("system", "light"), "light");
+assert.equal(resolveTheme("system", "dark"), "dark");
+assert.equal(resolveTheme("light", "dark"), "light");
+assert.equal(resolveTheme("dark", "light"), "dark");
+
 const palette = TERMINAL_PALETTE_PRESETS[0];
 assert.equal(terminalXtermTheme(palette).background, palette.colors.background);
 const translucent = terminalXtermTheme(palette, 0.78);
 assert.match(translucent.background, /^rgba\(\d+, \d+, \d+, 0\.78\)$/);
 
-console.log("ui preferences: pane clamping, background normalization, translucent terminal theme passed");
+console.log("ui preferences: pane clamping, background normalization, theme preference, translucent terminal theme passed");

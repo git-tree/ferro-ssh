@@ -24,7 +24,7 @@ import type {
   TerminalPalette,
   TerminalPalettePreference,
 } from "../lib/terminalThemes";
-import type { Folder as FolderModel, TerminalTab, Theme, WorkspaceTab } from "../types";
+import type { Folder as FolderModel, TerminalTab, Theme, ThemePreference, WorkspaceTab } from "../types";
 
 interface TabBarProps {
   tabs: WorkspaceTab[];
@@ -42,9 +42,10 @@ interface TabBarProps {
   broadcastEnabled: boolean;
   onToggleBroadcast: () => void;
   theme: Theme;
+  themePreference: ThemePreference;
   terminalPalette: TerminalPalette;
   palettePreference: TerminalPalettePreference;
-  onSelectTheme: (theme: Theme) => void;
+  onSelectTheme: (theme: ThemePreference) => void;
   onSelectPalettePreference: (preference: TerminalPalettePreference) => void;
   onOpenPalette: () => void;
   onOpenSettings: () => void;
@@ -82,6 +83,7 @@ export default function TabBar({
   broadcastEnabled,
   onToggleBroadcast,
   theme,
+  themePreference,
   terminalPalette,
   palettePreference,
   onSelectTheme,
@@ -473,6 +475,7 @@ export default function TabBar({
           {quickThemeOpen && (
             <ThemeQuickMenu
               theme={theme}
+              themePreference={themePreference}
               palettePreference={palettePreference}
               currentPalette={terminalPalette}
               onSelectTheme={onSelectTheme}

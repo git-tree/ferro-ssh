@@ -38,14 +38,15 @@ jobs:
           releaseName: Ferro SSH v__VERSION__
           releaseBody: |
             Windows x64 安装包与应用内升级清单。
-            下载 `Ferro-SSH-Setup-x64.exe` 即可安装。
+            轻量包：`Ferro-SSH-Setup-x64.exe`
+            全量包（内嵌离线 WebView2，可无网安装）：`Ferro-SSH-Full-Setup-x64.exe`
           releaseDraft: false
           prerelease: false
           args: --bundles nsis
           includeUpdaterJson: true
           updaterJsonPreferNsis: true
           uploadUpdaterSignatures: true
-      - name: Upload stable installer name
+      - name: Upload stable lightweight installer
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,6 +56,32 @@ jobs:
             Select-Object -First 1
           if (-not $setup) { throw "NSIS installer was not found" }
           $stable = Join-Path $env:RUNNER_TEMP "Ferro-SSH-Setup-x64.exe"
+          Copy-Item $setup.FullName $stable -Force
+          $sig = "$($setup.FullName).sig"
+          if (Test-Path $sig) {
+            Copy-Item $sig "$stable.sig" -Force
+          }
+          $tag = "v$((Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version)"
+          gh release upload $tag $stable --clobber
+          if (Test-Path "$stable.sig") {
+            gh release upload $tag "$stable.sig" --clobber
+          }
+      - name: Build offline full installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --bundles nsis --config src-tauri/tauri.offline.conf.json
+      - name: Upload stable full installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $setup = Get-ChildItem "src-tauri/target/release/bundle/nsis" -Filter "*setup.exe" |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if (-not $setup) { throw "Full NSIS installer was not found" }
+          $stable = Join-Path $env:RUNNER_TEMP "Ferro-SSH-Full-Setup-x64.exe"
           Copy-Item $setup.FullName $stable -Force
           $sig = "$($setup.FullName).sig"
           if (Test-Path $sig) {

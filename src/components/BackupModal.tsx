@@ -164,14 +164,18 @@ export default function BackupModal({
       const result = await api.importBackup(importPath, importPassword);
       setImportResult(result);
       setImportPassword("");
-      if (result.importedConnections > 0 || result.importedFolders > 0) {
-        await onImported();
-      }
+      await onImported();
       const changed =
-        result.importedConnections + result.importedFolders + result.importedKnownHosts;
+        result.importedConnections +
+        result.importedFolders +
+        result.importedKnownHosts +
+        result.restoredFolderAssignments;
       onNotify(
         changed > 0
-          ? `备份已导入：新增 ${result.importedConnections} 个连接、${result.importedFolders} 个文件夹`
+          ? `备份已导入：新增 ${result.importedConnections} 个连接、${result.importedFolders} 个文件夹` +
+              (result.restoredFolderAssignments > 0
+                ? `，恢复 ${result.restoredFolderAssignments} 个连接的文件夹位置`
+                : "")
           : "备份已解密，但没有新增数据（相同 ID 的连接 / 文件夹已存在）",
         changed > 0 ? "success" : "info",
       );
@@ -418,7 +422,7 @@ export default function BackupModal({
                   <strong>合并导入，不会删除现有数据</strong>
                   <span>
                     备份中的连接 / 文件夹会新增到当前列表；与现有 ID 相同的项目会跳过，不覆盖当前配置。
-                    导入的连接如果包含已保存凭据，也会写入系统凭据管理器。
+                    连接所属文件夹和文件夹顺序会按备份恢复。导入的连接如果包含已保存凭据，也会写入系统凭据管理器。
                   </span>
                 </div>
               </div>
@@ -432,7 +436,11 @@ export default function BackupModal({
                     <strong>备份已成功解密并导入</strong>
                     <span>
                       新增 {importResult.importedConnections} 个连接、{importResult.importedFolders} 个文件夹、
-                      {importResult.importedSecrets} 项凭据、{importResult.importedKnownHosts} 条主机指纹。
+                      {importResult.importedSecrets} 项凭据、{importResult.importedKnownHosts} 条主机指纹
+                      {importResult.restoredFolderAssignments > 0
+                        ? `，恢复 ${importResult.restoredFolderAssignments} 个连接的文件夹位置`
+                        : ""}
+                      。
                       {importResult.skippedConnections + importResult.skippedFolders > 0 &&
                         ` 跳过已存在或无效的连接 ${importResult.skippedConnections} 个、文件夹 ${importResult.skippedFolders} 个。`}
                     </span>

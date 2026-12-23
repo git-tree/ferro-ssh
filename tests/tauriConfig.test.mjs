@@ -37,8 +37,16 @@ assert.equal(
 );
 assert.equal(
   config.bundle?.windows?.webviewInstallMode?.type,
+  "downloadBootstrapper",
+  "The lightweight Windows installer should stay small and download WebView2 only when needed",
+);
+const offlineConfig = JSON.parse(
+  readFileSync(new URL("../src-tauri/tauri.offline.conf.json", import.meta.url), "utf8"),
+);
+assert.equal(
+  offlineConfig.bundle?.windows?.webviewInstallMode?.type,
   "offlineInstaller",
-  "Windows installer should embed the offline WebView2 runtime so air-gapped machines can install",
+  "The full Windows installer overlay should embed the offline WebView2 runtime",
 );
 assert.equal(
   config.bundle?.windows?.nsis?.template,
