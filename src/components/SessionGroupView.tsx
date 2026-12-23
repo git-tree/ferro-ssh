@@ -31,6 +31,7 @@ interface SessionGroupViewProps {
   onCwdReported?: (sessionId: string, path: string) => void;
   broadcastEnabled: boolean;
   broadcastTargetIds: string[];
+  onAddQuickCommand?: (command: string) => void;
 }
 
 const STATUS_TEXT: Record<SessionStatus, string> = {
@@ -59,6 +60,7 @@ export default function SessionGroupView({
   onCwdReported,
   broadcastEnabled,
   broadcastTargetIds,
+  onAddQuickCommand,
 }: SessionGroupViewProps) {
   const [focusedId, setFocusedId] = useState<string | null>(() => sessions[0]?.id ?? null);
   const [maximizedId, setMaximizedId] = useState<string | null>(null);
@@ -310,6 +312,7 @@ export default function SessionGroupView({
                     onTerminalInput ? (data) => onTerminalInput(session.id, data) : undefined
                   }
                   onCwdReported={onCwdReported}
+                  onAddQuickCommand={onAddQuickCommand}
                   {...splitPaneProps(session.id)}
                 />
               </div>
@@ -428,6 +431,7 @@ export default function SessionGroupView({
                     onTerminalInput ? (data) => onTerminalInput(session.id, data) : undefined
                   }
                   onCwdReported={onCwdReported}
+                  onAddQuickCommand={onAddQuickCommand}
                   {...splitPaneProps(session.id)}
                 />
               </div>

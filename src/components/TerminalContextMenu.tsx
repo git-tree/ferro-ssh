@@ -10,6 +10,7 @@ import {
   Rows2,
   Search,
   SquareSplitHorizontal,
+  BookmarkPlus,
 } from "lucide-react";
 
 export type TerminalSplitDirection = "horizontal" | "vertical" | "quad";
@@ -24,6 +25,7 @@ interface TerminalContextMenuProps {
   onPaste: () => void;
   onFind: () => void;
   onClear: () => void;
+  onAddQuickCommand?: () => void;
   onSplit?: (direction: TerminalSplitDirection) => void;
   onUnsplit?: () => void;
   onClose: () => void;
@@ -39,6 +41,7 @@ export default function TerminalContextMenu({
   onPaste,
   onFind,
   onClear,
+  onAddQuickCommand,
   onSplit,
   onUnsplit,
   onClose,
@@ -47,7 +50,7 @@ export default function TerminalContextMenu({
   const layoutWrapRef = useRef<HTMLDivElement | null>(null);
   const submenuRef = useRef<HTMLDivElement | null>(null);
   const menuWidth = 220;
-  const menuHeight = 214;
+  const menuHeight = onAddQuickCommand ? 248 : 214;
   const left = Math.max(8, Math.min(x, window.innerWidth - menuWidth - 8));
   const top = Math.max(8, Math.min(y, window.innerHeight - menuHeight - 8));
 
@@ -95,6 +98,12 @@ export default function TerminalContextMenu({
         <span>复制</span>
         <kbd>Ctrl+C</kbd>
       </button>
+      {onAddQuickCommand && (
+        <button type="button" role="menuitem" disabled={!canCopy} onClick={onAddQuickCommand}>
+          <BookmarkPlus size={14} />
+          <span>添加到快捷指令</span>
+        </button>
+      )}
       <button type="button" role="menuitem" onClick={onPaste}>
         <ClipboardPaste size={14} />
         <span>粘贴</span>

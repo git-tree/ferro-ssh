@@ -13,6 +13,8 @@ import FolderView from "./components/FolderView";
 import HostKeyModal from "./components/HostKeyModal";
 import SessionGroupView from "./components/SessionGroupView";
 import ResizeHandle from "./components/ResizeHandle";
+import QuickCommandModal from "./components/QuickCommandModal";
+import QuickCommandsPanel from "./components/QuickCommandsPanel";
 import ServerStatusPanel from "./components/ServerStatusPanel";
 import SettingsModal, { type SettingsTab } from "./components/SettingsModal";
 import UpdateBanner from "./components/UpdateBanner";
@@ -32,6 +34,15 @@ import {
   type AppUpdateProgress,
 } from "./lib/appUpdate";
 import { readDefaultAppIcon, writeDefaultAppIcon } from "./lib/appIcon";
+import {
+  commandPayload,
+  readQuickCommands,
+  removeQuickCommand,
+  upsertQuickCommand,
+  writeQuickCommands,
+  type QuickCommand,
+  type QuickCommandInput,
+} from "./lib/quickCommands";
 import {
   clearAppBackgroundImage,
   isAppBackgroundActive,
@@ -255,7 +266,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [connectionCenterCollapsed, setConnectionCenterCollapsed] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>("appearance");
-  const [currentVersion, setCurrentVersion] = useState("0.9.3");
+  const [currentVersion, setCurrentVersion] = useState("0.9.4");
   const [availableUpdate, setAvailableUpdate] = useState<AppUpdateInfo | null>(null);
   const [updateChecking, setUpdateChecking] = useState(false);
   const [updateInstalling, setUpdateInstalling] = useState(false);
@@ -267,6 +278,14 @@ export default function App() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [serverStatusOpen, setServerStatusOpen] = useState(false);
+  const [quickCommandsOpen, setQuickCommandsOpen] = useState(false);
+  const [quickCommands, setQuickCommands] = useState<QuickCommand[]>(readQuickCommands);
+  const [quickCommandModal, setQuickCommandModal] = useState<
+    | { mode: "create"; command?: string }
+    | { mode: "edit"; item: QuickCommand }
+    | null
+  >(null);
+  const [quickCommandDeleteTarget, setQuickCommandDeleteTarget] = useState<QuickCommand | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(readSidebarWidth);
   const [filePanelWidth, setFilePanelWidth] = useState<number | null>(readFilePanelWidth);
   const [aiPanelWidth, setAiPanelWidth] = useState<number | null>(readAiPanelWidth);
@@ -544,6 +563,47 @@ export default function App() {
       `已发送 AI 命令到终端：${firstLine.length > 46 ? `${firstLine.slice(0, 46)}…` : firstLine}`,
       "success",
     );
+  };
+
+  useEffect(() => {
+    writeQuickCommands(quickCommands);
+  }, [quickCommands]);
+
+  const persistQuickCommand = (input: QuickCommandInput) => {
+    setQuickCommands((previous) => upsertQuickCommand(previous, input));
+    setQuickCommandModal(null);
+    setQuickCommandsOpen(true);
+    pushToast(input.id ? "快捷指令已更新" : "已添加到快捷指令", "success");
+  };
+
+  const sendQuickCommand = async (item: QuickCommand) => {
+    const session = activeFocusedSession;
+    if (!session || session.status !== "connected") {
+      pushToast("请先打开并连接一个 SSH 终端", "info");
+      return;
+    }
+    const payload = commandPayload(item.command);
+    const targets = broadcastActive
+      ? connectedTerminalIds.filter((id) => id !== session.id)
+      : [];
+    try {
+      await api.writeSession(session.id, payload);
+      for (const targetId of targets) {
+        await api.writeSession(targetId, payload).catch(() => undefined);
+      }
+      pushToast(
+        broadcastActive
+          ? `已发送「${item.name}」到 ${targets.length + 1} 个会话`
+          : `已发送「${item.name}」`,
+        "success",
+      );
+    } catch (error) {
+      pushToast(`发送快捷指令失败：${api.errorMessage(error)}`, "error");
+    }
+  };
+
+  const openQuickCommandFromSelection = (command: string) => {
+    setQuickCommandModal({ mode: "create", command });
   };
 
   useEffect(() => {
@@ -1386,7 +1446,8 @@ export default function App() {
   );
   const sidePanelEstimate =
     (aiPanelOpen && terminalWorkspaceActive ? effectiveAiPanelWidth : 0) +
-    (serverStatusOpen && terminalWorkspaceActive ? 350 : 0);
+    (serverStatusOpen && terminalWorkspaceActive ? 350 : 0) +
+    (quickCommandsOpen ? 320 : 0);
   const availableForFilePanel = Math.max(
     FILE_PANEL_MIN_WIDTH,
     workspaceAvailableWidth - sidePanelEstimate,
@@ -1527,7 +1588,10 @@ export default function App() {
           onToggleAiPanel={() =>
             setAiPanelOpen((previous) => {
               const next = !previous;
-              if (next) setServerStatusOpen(false);
+              if (next) {
+                setServerStatusOpen(false);
+                setQuickCommandsOpen(false);
+              }
               return next;
             })
           }
@@ -1535,7 +1599,21 @@ export default function App() {
           onToggleServerStatus={() =>
             setServerStatusOpen((previous) => {
               const next = !previous;
-              if (next) setAiPanelOpen(false);
+              if (next) {
+                setAiPanelOpen(false);
+                setQuickCommandsOpen(false);
+              }
+              return next;
+            })
+          }
+          quickCommandsOpen={quickCommandsOpen}
+          onToggleQuickCommands={() =>
+            setQuickCommandsOpen((previous) => {
+              const next = !previous;
+              if (next) {
+                setAiPanelOpen(false);
+                setServerStatusOpen(false);
+              }
               return next;
             })
           }
@@ -1665,6 +1743,7 @@ export default function App() {
                 broadcastTargetIds={connectedTerminalIds}
                 onInput={(data) => handleTerminalInput(tab.id, data)}
                 onCwdReported={handleTerminalCwdReported}
+                onAddQuickCommand={openQuickCommandFromSelection}
               />
             ))}
           </div>
@@ -1694,6 +1773,7 @@ export default function App() {
                 onCwdReported={handleTerminalCwdReported}
                 broadcastEnabled={broadcastActive}
                 broadcastTargetIds={connectedTerminalIds}
+                onAddQuickCommand={openQuickCommandFromSelection}
               />
             ))}
           </div>
@@ -1751,6 +1831,18 @@ export default function App() {
               />
             )}
           </div>
+          {quickCommandsOpen && (
+            <QuickCommandsPanel
+              commands={quickCommands}
+              canSend={Boolean(activeFocusedSession?.status === "connected")}
+              targetLabel={activeFocusedSession?.name ?? null}
+              onSend={(item) => void sendQuickCommand(item)}
+              onCreate={() => setQuickCommandModal({ mode: "create" })}
+              onEdit={(item) => setQuickCommandModal({ mode: "edit", item })}
+              onDelete={setQuickCommandDeleteTarget}
+              onClose={() => setQuickCommandsOpen(false)}
+            />
+          )}
         </div>
       </main>
 
@@ -1877,6 +1969,32 @@ export default function App() {
           key={`${hostKeyRequest.sessionId}:${hostKeyRequest.fingerprint}:${hostKeyRequest.changed}`}
           request={hostKeyRequest}
           onRespond={respondHostKey}
+        />
+      )}
+
+      {quickCommandModal && (
+        <QuickCommandModal
+          mode={quickCommandModal.mode}
+          command={quickCommandModal.mode === "edit" ? quickCommandModal.item : null}
+          initialCommand={quickCommandModal.mode === "create" ? quickCommandModal.command ?? "" : ""}
+          onClose={() => setQuickCommandModal(null)}
+          onSubmit={persistQuickCommand}
+        />
+      )}
+
+      {quickCommandDeleteTarget && (
+        <ConfirmDialog
+          title={`删除快捷指令「${quickCommandDeleteTarget.name}」？`}
+          description="删除后不会影响已经发送到服务器的命令，之后仍可重新添加。"
+          confirmLabel="删除指令"
+          busyLabel="正在删除…"
+          tone="danger"
+          onCancel={() => setQuickCommandDeleteTarget(null)}
+          onConfirm={async () => {
+            setQuickCommands((previous) => removeQuickCommand(previous, quickCommandDeleteTarget.id));
+            setQuickCommandDeleteTarget(null);
+            pushToast("快捷指令已删除", "success");
+          }}
         />
       )}
 

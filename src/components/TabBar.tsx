@@ -11,6 +11,7 @@ import {
   Plus,
   Radio,
   Settings,
+  SquareTerminal,
   Sun,
   Terminal,
   X,
@@ -54,6 +55,8 @@ interface TabBarProps {
   onToggleAiPanel: () => void;
   serverStatusOpen: boolean;
   onToggleServerStatus: () => void;
+  quickCommandsOpen: boolean;
+  onToggleQuickCommands: () => void;
 }
 
 const STATUS_LABEL: Record<TerminalTab["status"], string> = {
@@ -92,6 +95,8 @@ export default function TabBar({
   onToggleAiPanel,
   serverStatusOpen,
   onToggleServerStatus,
+  quickCommandsOpen,
+  onToggleQuickCommands,
 }: TabBarProps) {
   const homeOpen = tabs.some((tab) => tab.kind === "home");
   const [quickThemeOpen, setQuickThemeOpen] = useState(false);
@@ -367,6 +372,17 @@ export default function TabBar({
         >
           <Activity size={15} />
           <span>状态</span>
+        </button>
+        <button
+          type="button"
+          className={`topbar-button quick-commands-toggle ${quickCommandsOpen ? "is-open" : ""}`}
+          onClick={onToggleQuickCommands}
+          title={quickCommandsOpen ? "关闭快捷指令" : "打开快捷指令，快速发送常用命令"}
+          aria-label={quickCommandsOpen ? "关闭快捷指令" : "打开快捷指令"}
+          aria-pressed={quickCommandsOpen}
+        >
+          <SquareTerminal size={15} />
+          <span>指令</span>
         </button>
         <button
           type="button"

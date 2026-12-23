@@ -13,6 +13,7 @@ import { parseOsc7Path } from "../lib/terminalCwd";
 import { findInTerminal } from "../lib/terminalSearch";
 import { terminalXtermTheme, type TerminalPalette } from "../lib/terminalThemes";
 import TerminalContextMenu, { type TerminalSplitDirection } from "./TerminalContextMenu";
+import TerminalSelectionMenu from "./TerminalSelectionMenu";
 import TtyFace from "./TtyFace";
 import type {
   DataEvent,
@@ -42,6 +43,7 @@ interface TerminalPaneProps {
   splitActive?: boolean;
   onSplit?: (direction: TerminalSplitDirection) => void;
   onUnsplit?: () => void;
+  onAddQuickCommand?: (command: string) => void;
 }
 
 const TERMINAL_FONT =
@@ -85,6 +87,7 @@ export default function TerminalPane({
   splitActive = false,
   onSplit,
   onUnsplit,
+  onAddQuickCommand,
 }: TerminalPaneProps) {
   const isFocused = focused ?? active;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -114,6 +117,7 @@ export default function TerminalPane({
   const [phase, setPhase] = useState<SessionStatus>(tab.status);
   const [localError, setLocalError] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
+  const [selectionMenu, setSelectionMenu] = useState<{ x: number; y: number } | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
   const [findMiss, setFindMiss] = useState(false);
@@ -149,10 +153,40 @@ export default function TerminalPane({
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    setSelectionMenu(null);
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
 
   const closeContextMenu = useCallback(() => setContextMenu(null), []);
+  const closeSelectionMenu = useCallback(() => setSelectionMenu(null), []);
+
+  const selectedCommandText = useCallback(() => {
+    const terminal = terminalRef.current;
+    if (!terminal?.hasSelection()) return "";
+    return terminal.getSelection().replace(/\r\n/g, "\n").trim();
+  }, []);
+
+  const requestAddQuickCommand = useCallback(() => {
+    const command = selectedCommandText();
+    setContextMenu(null);
+    setSelectionMenu(null);
+    if (!command) return;
+    onAddQuickCommand?.(command);
+  }, [onAddQuickCommand, selectedCommandText]);
+
+  const handleMouseUp = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const { clientX, clientY } = event;
+    window.setTimeout(() => {
+      const command = selectedCommandText();
+      if (!command) {
+        setSelectionMenu(null);
+        return;
+      }
+      setContextMenu(null);
+      setSelectionMenu({ x: clientX, y: clientY });
+    }, 0);
+  };
 
   const openFind = useCallback(() => {
     setContextMenu(null);
@@ -500,6 +534,7 @@ export default function TerminalPane({
     <div
       className={`terminal-pane ${active ? "is-active" : ""} ${isFocused ? "is-focused" : ""}`}
       onContextMenu={handleContextMenu}
+      onMouseUp={handleMouseUp}
       aria-hidden={!active}
     >
       <div className="terminal-stage">
@@ -634,6 +669,7 @@ export default function TerminalPane({
           }}
           onFind={openFind}
           onClear={clearScreen}
+          onAddQuickCommand={onAddQuickCommand ? requestAddQuickCommand : undefined}
           onSplit={(direction) => {
             setContextMenu(null);
             onSplit?.(direction);
@@ -643,6 +679,19 @@ export default function TerminalPane({
             onUnsplit?.();
           }}
           onClose={closeContextMenu}
+        />
+      )}
+
+      {selectionMenu && (
+        <TerminalSelectionMenu
+          x={selectionMenu.x}
+          y={selectionMenu.y}
+          onCopy={() => {
+            void copySelection();
+            setSelectionMenu(null);
+          }}
+          onAdd={requestAddQuickCommand}
+          onClose={closeSelectionMenu}
         />
       )}
     </div>

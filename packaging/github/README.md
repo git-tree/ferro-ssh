@@ -4,7 +4,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 它强调四件事：**占用资源低**、**响应快**、**界面好看**，以及让 AI 先看懂当前终端。
 
-当前版本 **0.9.3**。
+当前版本 **0.9.4**。
 
 [![Release](https://img.shields.io/github/v/release/git-tree/ferro-ssh?label=release)](https://github.com/git-tree/ferro-ssh/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -56,6 +56,7 @@ Windows 10 / 11 x64 用户可从 [更新官网](https://git-tree.github.io/ferro
 | 响应 | 原生 SSH / PTY，窗口打开后即可连接、输入和切换面板 |
 | 连接 | 密码 / OpenSSH 私钥认证、主机指纹确认、快速连接、文件夹分组 |
 | 终端 | 多标签、同一主机多开、并发平铺、同步输入、水平 / 垂直 / 四分格 |
+| 指令 | 保存常用命令，按中文名一键发送；终端选中文本可添加到快捷指令 |
 | 文件 | SFTP 浏览、上传下载、文件夹下载、远程编辑、LF / CRLF 转换、实时目录跟随 |
 | 状态 | CPU、内存、Swap、磁盘、负载、运行时间和高占用进程 |
 | 外观 | 明暗主题、17 套终端配色、输出高亮、全局背景图、TTY Faces 图标 |
