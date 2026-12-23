@@ -255,6 +255,8 @@ export default function App() {
     | { mode: "group-sessions"; groupId: string; title: string; count: number }
     | null
   >(null);
+  const [appClosePrompt, setAppClosePrompt] = useState(false);
+  const allowAppCloseRef = useRef(false);
   const [windowMaximized, setWindowMaximized] = useState(false);
   const [hostKeyQueue, setHostKeyQueue] = useState<HostKeyRequest[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -371,13 +373,26 @@ export default function App() {
     setUpdateProgress(null);
     setUpdateStatus(`正在下载 v${availableUpdate.version}…`);
     try {
+      allowAppCloseRef.current = true;
       await installAppUpdate((progress) => setUpdateProgress(progress));
     } catch (error) {
+      allowAppCloseRef.current = false;
       const message = api.errorMessage(error);
       setUpdateInstalling(false);
       setUpdateStatus(`升级失败：${message}`);
       pushToast(`升级失败：${message}`, "error");
       setUpdateInstallPrompt(false);
+    }
+  };
+
+  const confirmAppClose = async () => {
+    allowAppCloseRef.current = true;
+    setAppClosePrompt(false);
+    try {
+      await getCurrentWindow().destroy();
+    } catch (error) {
+      allowAppCloseRef.current = false;
+      pushToast(`无法关闭软件：${api.errorMessage(error)}`, "error");
     }
   };
 
@@ -959,6 +974,24 @@ export default function App() {
     },
     [],
   );
+
+  useEffect(() => {
+    const win = getCurrentWindow();
+    let unlisten: (() => void) | undefined;
+    void win
+      .onCloseRequested((event) => {
+        if (allowAppCloseRef.current) return;
+        event.preventDefault();
+        setAppClosePrompt(true);
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => undefined);
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const win = getCurrentWindow();
@@ -2087,6 +2120,28 @@ export default function App() {
           onCheckUpdate={() => void runUpdateCheck(true)}
           onInstallUpdate={() => setUpdateInstallPrompt(true)}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {appClosePrompt && (
+        <ConfirmDialog
+          title="关闭 Ferro SSH？"
+          description={
+            <>
+              确定要关闭软件吗？
+              <br />
+              <span className="confirm-subtext">
+                {terminalTabs.length > 0
+                  ? `当前有 ${terminalTabs.length} 个 SSH 会话，关闭后会全部断开。未保存的远程编辑也会丢失。`
+                  : "关闭后当前窗口会退出。"}
+              </span>
+            </>
+          }
+          confirmLabel="关闭软件"
+          busyLabel="正在关闭…"
+          tone="danger"
+          onCancel={() => setAppClosePrompt(false)}
+          onConfirm={confirmAppClose}
         />
       )}
 

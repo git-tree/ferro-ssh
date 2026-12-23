@@ -27,8 +27,8 @@ function readGitHubRelease() {
   });
 }
 
-readLocalManifest().catch(() =>
-  readGitHubRelease().catch(() => {
+readGitHubRelease().catch(() =>
+  readLocalManifest().catch(() => {
     versionNode.textContent = "请打开发布页查看";
   }),
 );

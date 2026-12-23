@@ -1,6 +1,6 @@
 [package]
 name = "ferro-ssh"
-version = "0.9.5"
+version = "0.9.6"
 description = "Ferro SSH - a fast, secure cross-platform SSH terminal"
 authors = ["Ferro SSH"]
 edition = "2021"
