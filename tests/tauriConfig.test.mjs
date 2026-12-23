@@ -36,6 +36,11 @@ assert.equal(
   "Windows installer should keep current-user install locations so existing copies upgrade in place",
 );
 assert.equal(
+  config.bundle?.windows?.webviewInstallMode?.type,
+  "offlineInstaller",
+  "Windows installer should embed the offline WebView2 runtime so air-gapped machines can install",
+);
+assert.equal(
   config.bundle?.windows?.nsis?.template,
   "windows/installer.nsi",
   "Windows installer should use the admin-required NSIS template",

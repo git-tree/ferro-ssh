@@ -19,7 +19,7 @@ export async function readAppVersion(): Promise<string> {
   try {
     return await getVersion();
   } catch {
-    return "0.9.7";
+    return "0.9.8";
   }
 }
 

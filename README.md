@@ -4,7 +4,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 它强调四件事：**占用资源低**、**响应快**、**界面好看**，以及让 AI 先看懂当前终端。
 
-当前版本 **0.9.7**。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
+当前版本 **0.9.8**。安装包内嵌离线 WebView2，无网环境也可以安装。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
 
 [![Release](https://img.shields.io/github/v/release/git-tree/ferro-ssh?label=release)](https://github.com/git-tree/ferro-ssh/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -26,7 +26,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 ## 为什么选 Ferro SSH
 
 - **AI 加持的终端**：打开右侧 AI 面板后，助手会读取当前终端最近输出，解释报错、判断卡在哪一步，并给出下一条可执行命令。命令需要确认后才会写回 SSH。
-- **占用资源低**：Windows 安装包约 **3.2 MB**，安装后大约 **9 MB**。后端使用 Rust + Tauri，不捆绑整套 Chromium。
+- **占用资源低**：安装后大约 **9 MB**。后端使用 Rust + Tauri，不捆绑整套 Chromium。Windows 安装包内嵌离线 WebView2，约 **288 MB**，无网环境也可以安装。
 - **响应快**：原生 SSH 引擎和本地 PTY，窗口打开后即可连接、输入和切换面板。
 - **界面好看**：浅色 / 暗色主题，17 套终端配色里有 6 套国风中国色（藕荷、青黛、竹青、藤黄、檀色、朱砂），再加上输出高亮、TTY Faces 表情和全局背景图。
 
@@ -52,7 +52,7 @@ Windows 10 / 11 x64 用户可从 [更新官网](https://git-tree.github.io/ferro
 | 模块 | 能力 |
 | --- | --- |
 | AI 终端 | 读取当前终端输出，解释报错并给出命令，确认后才写回会话 |
-| 轻量 | 安装包约 3.2 MB，安装后约 9 MB，Rust + Tauri 原生后端 |
+| 轻量 | 安装后约 9 MB，Rust + Tauri 原生后端；安装包约 288 MB，内嵌离线 WebView2 |
 | 响应 | 原生 SSH / PTY，窗口打开后即可连接、输入和切换面板 |
 | 连接 | 密码 / OpenSSH 私钥认证、主机指纹确认、快速连接、文件夹分组 |
 | 终端 | 多标签、同一主机多开、并发平铺、同步输入、水平 / 垂直 / 四分格 |
