@@ -1,14 +1,14 @@
 {
-  "version": "0.9.7",
-  "notes": "状态和指令面板可以拖动调宽。",
-  "pub_date": "2026-12-23T08:03:14Z",
+  "version": "0.9.9",
+  "notes": "备份恢复会还原文件夹位置，默认主题跟随系统。",
+  "pub_date": "2026-12-23T09:15:21Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeE1hUFJJZ2JoMXI2dnBMZzZCdGlINmNaeUpibmNhWkZZSzFZbjVMZ3pDc0tGUG9HNEtrMGtmekY3ZFc3cHV2TWtDek9tMnlEVXZNVk44RzFWK3dobGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDEyOTkwCWZpbGU6RmVycm8gU1NIXzAuOS43X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuNwo1MkZBMmp3cTVPQUdKNDRGYi9oUmRVcVZNQVY2THVDZTVvZmZPbk5oa1p5ZFpiL1hCWmQwdkVJTGtiU2NHSWU0cnZMSjZDcjBUTW5oanpWbGZJSmZCdz09Cg==",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEFUTUt6ZjY0cFdiQjNnd281VlVSR1NUSm5hVG5wQ282YmlQYnc2NTdMSzFhYk9yVll1dUM4bWlkWjZjQ0w4SFBtak1YbGxyTFh2d3FYMWRFemZzZGc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE3MzE4CWZpbGU6RmVycm8gU1NIXzAuOS45X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuOQp4VDNSZzJCd0VqbVpJTjRtcmVtN2xtV2ZOdTBneUxFczRSRlJxUENwa3A2RVloQ0VCNHN6Y3ZjU3doMGRHVTNHSVZSZGFmQXRqTEFic1pDeFhrb2xBUT09Cg==",
       "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeE1hUFJJZ2JoMXI2dnBMZzZCdGlINmNaeUpibmNhWkZZSzFZbjVMZ3pDc0tGUG9HNEtrMGtmekY3ZFc3cHV2TWtDek9tMnlEVXZNVk44RzFWK3dobGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDEyOTkwCWZpbGU6RmVycm8gU1NIXzAuOS43X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuNwo1MkZBMmp3cTVPQUdKNDRGYi9oUmRVcVZNQVY2THVDZTVvZmZPbk5oa1p5ZFpiL1hCWmQwdkVJTGtiU2NHSWU0cnZMSjZDcjBUTW5oanpWbGZJSmZCdz09Cg==",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEFUTUt6ZjY0cFdiQjNnd281VlVSR1NUSm5hVG5wQ282YmlQYnc2NTdMSzFhYk9yVll1dUM4bWlkWjZjQ0w4SFBtak1YbGxyTFh2d3FYMWRFemZzZGc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE3MzE4CWZpbGU6RmVycm8gU1NIXzAuOS45X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjkuOQp4VDNSZzJCd0VqbVpJTjRtcmVtN2xtV2ZOdTBneUxFczRSRlJxUENwa3A2RVloQ0VCNHN6Y3ZjU3doMGRHVTNHSVZSZGFmQXRqTEFic1pDeFhrb2xBUT09Cg==",
       "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
     }
   }

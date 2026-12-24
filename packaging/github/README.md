@@ -4,7 +4,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 它强调四件事：**占用资源低**、**响应快**、**界面好看**，以及让 AI 先看懂当前终端。
 
-当前版本 **0.9.9**。备份恢复会还原文件夹位置，默认主题跟随系统。提供轻量安装包，以及可无网安装的全量安装包。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
+当前版本 **0.9.10**。SSH 标签可以拖动调整顺序。备份恢复会还原文件夹位置，默认主题跟随系统。提供轻量安装包，以及可无网安装的全量安装包。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
 
 [![Release](https://img.shields.io/github/v/release/git-tree/ferro-ssh?label=release)](https://github.com/git-tree/ferro-ssh/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -86,7 +86,7 @@ Windows 10 / 11 x64 用户可从 [更新官网](https://git-tree.github.io/ferro
 | --- | --- |
 | ![同步输入同时发送到两个子终端](docs/screenshots/broadcast-input.png) | ![单个子终端放大到整个工作区](docs/screenshots/maximized-terminal.png) |
 
-终端右键可复制、粘贴、查找、清屏，并把当前 SSH 水平切分、垂直切分或四分格。标签、内部子会话和并发子终端都可以关闭、最大化或关闭所有，关闭前会先确认。
+终端右键可复制、粘贴、查找、清屏，并把当前 SSH 水平切分、垂直切分或四分格。SSH 标签可以左右拖动调整顺序，首页固定在最前。标签、内部子会话和并发子终端都可以关闭、最大化或关闭所有，关闭前会先确认。
 
 ![同一 SSH 工作区内的多个会话](docs/screenshots/internal-sessions.png)
 

@@ -35,6 +35,7 @@ import {
   type AppUpdateProgress,
 } from "./lib/appUpdate";
 import { readDefaultAppIcon, writeDefaultAppIcon } from "./lib/appIcon";
+import { reorderWorkspaceTabs, type TabDropPlace } from "./lib/tabOrder";
 import {
   readSystemTheme,
   readThemePreference,
@@ -1051,6 +1052,13 @@ export default function App() {
     }
   };
 
+  const reorderTabs = useCallback((draggedId: string, targetId: string, place: TabDropPlace) => {
+    const next = reorderWorkspaceTabs(tabsRef.current, draggedId, targetId, place);
+    if (next === tabsRef.current) return;
+    tabsRef.current = next;
+    setTabs(next);
+  }, []);
+
   const closeTab = (id: string) => {
     const current = tabsRef.current;
     const closing = current.find((tab) => tab.id === id);
@@ -1649,6 +1657,7 @@ export default function App() {
           onSelect={setActiveId}
           onClose={closeTab}
           onCloseConnection={requestCloseConnectionTab}
+          onReorder={reorderTabs}
           onCloseAllConnections={requestCloseAllConnections}
           onToggleWindowMaximize={() => void toggleWindowMaximize()}
           windowMaximized={windowMaximized}

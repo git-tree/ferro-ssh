@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Activity,
   Folder,
@@ -20,6 +20,10 @@ import ConnectionTabMenu, { tabMenuPosition } from "./ConnectionTabMenu";
 import ThemeQuickMenu from "./ThemeQuickMenu";
 import StatusIcon from "./StatusIcon";
 import { folderColorStyle } from "../lib/folderColors";
+import {
+  canDragWorkspaceTab,
+  type TabDropPlace,
+} from "../lib/tabOrder";
 import type {
   TerminalPalette,
   TerminalPalettePreference,
@@ -33,6 +37,7 @@ interface TabBarProps {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onCloseConnection: (id: string) => void;
+  onReorder: (draggedId: string, targetId: string, place: TabDropPlace) => void;
   onCloseAllConnections: () => void;
   onToggleWindowMaximize: () => void;
   windowMaximized: boolean;
@@ -74,6 +79,7 @@ export default function TabBar({
   onSelect,
   onClose,
   onCloseConnection,
+  onReorder,
   onCloseAllConnections,
   onToggleWindowMaximize,
   windowMaximized,
@@ -108,6 +114,17 @@ export default function TabBar({
   const themeQuickAnchorRef = useRef<HTMLDivElement | null>(null);
   const themePressTimerRef = useRef<number | null>(null);
   const themeLongPressedRef = useRef(false);
+  const tabsScrollRef = useRef<HTMLDivElement | null>(null);
+  const suppressClickRef = useRef(false);
+  const dragSessionRef = useRef<{
+    id: string;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    dragging: boolean;
+  } | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropHint, setDropHint] = useState<{ id: string; place: TabDropPlace } | null>(null);
 
   useEffect(() => {
     if (!quickThemeOpen) return;
@@ -142,6 +159,95 @@ export default function TabBar({
     }
   };
 
+  const tabDropFromPoint = (clientX: number, clientY: number, draggedId: string) => {
+    const hit = document.elementFromPoint(clientX, clientY);
+    const tabElement = hit?.closest("[data-tab-id]") as HTMLElement | null;
+    const targetId = tabElement?.dataset.tabId;
+    if (!tabElement || !targetId) return null;
+    const rect = tabElement.getBoundingClientRect();
+    let place: TabDropPlace = clientX < rect.left + rect.width / 2 ? "before" : "after";
+    if (targetId === "home" && place === "before") place = "after";
+    if (targetId === draggedId) return { id: targetId, place };
+    return { id: targetId, place };
+  };
+
+  const autoScrollTabs = (clientX: number) => {
+    const scroller = tabsScrollRef.current;
+    if (!scroller) return;
+    const rect = scroller.getBoundingClientRect();
+    if (clientX < rect.left + 28) scroller.scrollLeft -= 18;
+    else if (clientX > rect.right - 28) scroller.scrollLeft += 18;
+  };
+
+  useEffect(() => {
+    const handlePointerMove = (event: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || event.pointerId !== session.pointerId) return;
+      const distance = Math.hypot(event.clientX - session.startX, event.clientY - session.startY);
+      if (!session.dragging) {
+        if (distance < 6) return;
+        session.dragging = true;
+        suppressClickRef.current = true;
+        setDraggingId(session.id);
+      }
+      event.preventDefault();
+      autoScrollTabs(event.clientX);
+      setDropHint(tabDropFromPoint(event.clientX, event.clientY, session.id));
+    };
+
+    const finishDrag = (event: PointerEvent) => {
+      const session = dragSessionRef.current;
+      if (!session || event.pointerId !== session.pointerId) return;
+      const dragged = session.dragging;
+      const hint = dragged ? tabDropFromPoint(event.clientX, event.clientY, session.id) : null;
+      dragSessionRef.current = null;
+      setDraggingId(null);
+      setDropHint(null);
+      if (dragged && hint && hint.id !== session.id) {
+        onReorder(session.id, hint.id, hint.place);
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+    };
+  }, [onReorder]);
+
+  const startTabDrag = (event: ReactPointerEvent<HTMLDivElement>, tab: WorkspaceTab) => {
+    if (event.button !== 0) return;
+    if ((event.target as Element | null)?.closest(".tab-close")) return;
+    if (!canDragWorkspaceTab(tab)) return;
+    dragSessionRef.current = {
+      id: tab.id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+    };
+  };
+
+  const selectTab = (id: string) => {
+    if (suppressClickRef.current) return;
+    onSelect(id);
+  };
+
+  const tabDragClass = (id: string) => {
+    const classes: string[] = [];
+    if (draggingId === id) classes.push("is-dragging");
+    if (dropHint?.id === id && draggingId && draggingId !== id) {
+      classes.push(dropHint.place === "before" ? "drop-before" : "drop-after");
+    }
+    return classes.length > 0 ? ` ${classes.join(" ")}` : "";
+  };
+
   const openConnectionTabMenu = (
     event: { preventDefault: () => void; clientX: number; clientY: number },
     id: string,
@@ -157,7 +263,7 @@ export default function TabBar({
 
   return (
     <div className="tabbar">
-      <div className="tabs-scroll">
+      <div className="tabs-scroll" ref={tabsScrollRef}>
         {tabs.map((tab) => {
           if (tab.kind === "group") {
             const children = tabs.filter(
@@ -176,20 +282,22 @@ export default function TabBar({
             return (
               <div
                 key={tab.id}
-                className={`session-tab tab-kind-group ${tab.id === activeId ? "active" : ""}`}
+                className={`session-tab tab-kind-group ${tab.id === activeId ? "active" : ""}${tabDragClass(tab.id)}`}
                 role="tab"
                 aria-selected={tab.id === activeId}
+                data-tab-id={tab.id}
                 data-group-tab-id={tab.id}
+                onPointerDown={(event) => startTabDrag(event, tab)}
                 onContextMenu={(event) => openConnectionTabMenu(event, tab.id, tab.title)}
               >
                 <button
                   type="button"
                   className="tab-select"
-                  onClick={() => onSelect(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   title={
                     connectionWorkspace
-                      ? `${tab.title} · ${children.length} 个同机会话 · ${connectedCount} 个已连接`
-                      : `${tab.title} · ${children.length} 个终端 · ${connectedCount} 个已连接`
+                      ? `${tab.title} · ${children.length} 个同机会话 · ${connectedCount} 个已连接 · 拖动可调整顺序`
+                      : `${tab.title} · ${children.length} 个终端 · ${connectedCount} 个已连接 · 拖动可调整顺序`
                   }
                 >
                   {connectionWorkspace ? (
@@ -228,14 +336,15 @@ export default function TabBar({
             return (
               <div
                 key={tab.id}
-                className={`session-tab tab-kind-home ${tab.id === activeId ? "active" : ""}`}
+                className={`session-tab tab-kind-home ${tab.id === activeId ? "active" : ""}${tabDragClass(tab.id)}`}
                 role="tab"
                 aria-selected={tab.id === activeId}
+                data-tab-id={tab.id}
               >
                 <button
                   type="button"
                   className="tab-select"
-                  onClick={() => onSelect(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   title="首页 · 连接到你的每一台服务器"
                 >
                   <House size={14} className="tab-kind-icon" />
@@ -259,16 +368,18 @@ export default function TabBar({
             return (
               <div
                 key={tab.id}
-                className={`session-tab tab-kind-folder ${tab.id === activeId ? "active" : ""}`}
+                className={`session-tab tab-kind-folder ${tab.id === activeId ? "active" : ""}${tabDragClass(tab.id)}`}
                 role="tab"
                 aria-selected={tab.id === activeId}
+                data-tab-id={tab.id}
                 style={folderColorStyle(folder?.color)}
+                onPointerDown={(event) => startTabDrag(event, tab)}
               >
                 <button
                   type="button"
                   className="tab-select"
-                  onClick={() => onSelect(tab.id)}
-                  title={`文件夹「${folder?.name ?? "已删除"}」`}
+                  onClick={() => selectTab(tab.id)}
+                  title={`文件夹「${folder?.name ?? "已删除"}」 · 拖动可调整顺序`}
                 >
                   <Folder
                     size={14}
@@ -296,16 +407,18 @@ export default function TabBar({
           return (
             <div
               key={tab.id}
-              className={`session-tab ${tab.id === activeId ? "active" : ""} status-${tab.status}`}
+              className={`session-tab ${tab.id === activeId ? "active" : ""} status-${tab.status}${tabDragClass(tab.id)}`}
               role="tab"
               aria-selected={tab.id === activeId}
+              data-tab-id={tab.id}
+              onPointerDown={(event) => startTabDrag(event, tab)}
               onContextMenu={(event) => openConnectionTabMenu(event, tab.id, tab.name)}
             >
               <button
                 type="button"
                 className="tab-select"
-                onClick={() => onSelect(tab.id)}
-                title={`${tab.username}@${tab.host}:${tab.port} · ${STATUS_LABEL[tab.status]}`}
+                onClick={() => selectTab(tab.id)}
+                title={`${tab.username}@${tab.host}:${tab.port} · ${STATUS_LABEL[tab.status]} · 拖动可调整顺序`}
               >
                 <StatusIcon status={tab.status} size={19} className="tab-terminal-status-icon" />
                 <span className="tab-label">{tab.name}</span>
