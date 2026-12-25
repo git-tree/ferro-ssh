@@ -4,7 +4,7 @@ Ferro SSH 是一个现代化的 SSH 工作台，使用 **Rust + Tauri 2 + React 
 
 它强调四件事：**占用资源低**、**响应快**、**界面好看**，以及让 AI 先看懂当前终端。
 
-当前版本 **0.9.10**。SSH 标签可以拖动调整顺序。备份恢复会还原文件夹位置，默认主题跟随系统。提供轻量安装包，以及可无网安装的全量安装包。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
+当前版本 **0.9.11**。文件面板支持按住 Ctrl 多选、按住 Shift 连选，并可一起下载文件和文件夹。SSH 标签可以拖动调整顺序。备份恢复会还原文件夹位置，默认主题跟随系统。提供轻量安装包，以及可无网安装的全量安装包。服务器状态和快捷指令面板都可以拖动调宽。关闭软件时会弹出确认框。安装和升级会请求管理员权限，升级时会显示下载进度。
 
 [![Release](https://img.shields.io/github/v/release/git-tree/ferro-ssh?label=release)](https://github.com/git-tree/ferro-ssh/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -92,7 +92,7 @@ Windows 10 / 11 x64 用户可从 [更新官网](https://git-tree.github.io/ferro
 
 ### SFTP 文件面板
 
-连接后可在左侧打开远程目录。支持上传、下载、拖到文件夹上传、整份下载文件夹、右键重命名 / 改权限 / 删除，以及双击打开远程文本。保存时可把 Windows 换行改成 Linux 的 LF，避免脚本因为 CRLF 无法执行。
+连接后可在左侧打开远程目录。支持上传、下载、拖到文件夹上传、整份下载文件夹、右键重命名 / 改权限 / 删除，以及双击打开远程文本。按住 Ctrl 可多选，按住 Shift 可连选，选中的文件和文件夹可以一起下载。保存时可把 Windows 换行改成 Linux 的 LF，避免脚本因为 CRLF 无法执行。
 
 ![SFTP 远程文件面板](docs/screenshots/sftp-file-panel.png)
 

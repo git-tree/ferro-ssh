@@ -23,6 +23,13 @@ import {
   X,
 } from "lucide-react";
 import * as api from "../lib/api";
+import {
+  downloadTargetsForEntry,
+  joinLocalPath,
+  selectRangePaths,
+  selectedEntriesInOrder,
+  toggleSelectedPath,
+} from "../lib/fileSelection";
 import type { SftpEntry, SftpListResult } from "../types";
 import RemoteFileEditor from "./RemoteFileEditor";
 import TtyFace from "./TtyFace";
@@ -159,7 +166,8 @@ export default function FileBrowserPanel({
   const [data, setData] = useState<SftpListResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const selectionAnchorRef = useRef<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [dropTargetFolderPath, setDropTargetFolderPath] = useState<string | null>(null);
@@ -189,7 +197,8 @@ export default function FileBrowserPanel({
       currentPathRef.current = result.path;
       lastRequestRef.current = result.path;
       setData(result);
-      setSelectedPath(null);
+      setSelectedPaths([]);
+      selectionAnchorRef.current = null;
       onPathResolvedRef.current(result.path);
     } catch (loadError) {
       if (sequence !== requestSeqRef.current) return;
@@ -207,7 +216,8 @@ export default function FileBrowserPanel({
       currentPathRef.current = requestedPath;
       setData(null);
       setError(null);
-      setSelectedPath(null);
+      setSelectedPaths([]);
+      selectionAnchorRef.current = null;
       void load(requestedPath);
       return;
     }
@@ -245,6 +255,16 @@ export default function FileBrowserPanel({
       window.removeEventListener("scroll", close, true);
     };
   }, [contextMenu]);
+
+  useEffect(() => {
+    const clearSelection = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || contextMenu || fileDialog || editingEntry) return;
+      setSelectedPaths([]);
+      selectionAnchorRef.current = null;
+    };
+    window.addEventListener("keydown", clearSelection);
+    return () => window.removeEventListener("keydown", clearSelection);
+  }, [contextMenu, fileDialog, editingEntry]);
 
   useEffect(() => {
     if (!fileDialog) return;
@@ -363,7 +383,13 @@ export default function FileBrowserPanel({
     const menuHeight = entry ? (entry.isDir ? 372 : 322) : 190;
     const x = Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8));
     const y = Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8));
-    setSelectedPath(entry?.path ?? null);
+    if (!entry) {
+      setSelectedPaths([]);
+      selectionAnchorRef.current = null;
+    } else if (!selectedPaths.includes(entry.path)) {
+      setSelectedPaths([entry.path]);
+      selectionAnchorRef.current = entry.path;
+    }
     setContextMenu({ x, y, entry });
   };
 
@@ -463,37 +489,82 @@ export default function FileBrowserPanel({
   const openEditor = (entry: SftpEntry) => {
     if (entry.isDir) return;
     setContextMenu(null);
-    setSelectedPath(entry.path);
+    setSelectedPaths([entry.path]);
+    selectionAnchorRef.current = entry.path;
     setEditingEntry(entry);
   };
 
-  const download = async (entry: SftpEntry) => {
-    if (busy) return;
+  const selectedEntries = data ? selectedEntriesInOrder(data.entries, selectedPaths) : [];
+
+  const downloadEntries = async (entries: SftpEntry[]) => {
+    if (busy || entries.length === 0) return;
     try {
-      if (entry.isDir) {
-        const localParent = await openDialog({
-          title: `选择保存文件夹「${entry.name}」的位置`,
-          directory: true,
+      if (entries.length === 1) {
+        const entry = entries[0];
+        if (entry.isDir) {
+          const localParent = await openDialog({
+            title: `选择保存文件夹「${entry.name}」的位置`,
+            directory: true,
+          });
+          if (typeof localParent !== "string" || !localParent) return;
+          setBusy(`download:${entry.path}`);
+          await api.sftpDownloadDir(connectionId, entry.path, localParent);
+          onNotify(`已下载文件夹 ${entry.name} 到 ${localParent}`, "success");
+          return;
+        }
+        const localPath = await saveDialog({
+          title: `保存 ${entry.name}`,
+          defaultPath: entry.name,
         });
-        if (typeof localParent !== "string" || !localParent) return;
+        if (typeof localPath !== "string" || !localPath) return;
         setBusy(`download:${entry.path}`);
-        await api.sftpDownloadDir(connectionId, entry.path, localParent);
-        onNotify(`已下载文件夹 ${entry.name} 到 ${localParent}`, "success");
+        await api.sftpDownloadFile(connectionId, entry.path, localPath);
+        onNotify(`已下载 ${entry.name} 到 ${localPath}`, "success");
         return;
       }
-      const localPath = await saveDialog({
-        title: `保存 ${entry.name}`,
-        defaultPath: entry.name,
+
+      const localParent = await openDialog({
+        title: `选择保存 ${entries.length} 个项目的位置`,
+        directory: true,
       });
-      if (typeof localPath !== "string" || !localPath) return;
-      setBusy(`download:${entry.path}`);
-      await api.sftpDownloadFile(connectionId, entry.path, localPath);
-      onNotify(`已下载 ${entry.name} 到 ${localPath}`, "success");
+      if (typeof localParent !== "string" || !localParent) return;
+      setBusy("download:multi");
+      let downloaded = 0;
+      const failed: string[] = [];
+      for (const entry of entries) {
+        try {
+          if (entry.isDir) {
+            await api.sftpDownloadDir(connectionId, entry.path, localParent);
+          } else {
+            await api.sftpDownloadFile(
+              connectionId,
+              entry.path,
+              joinLocalPath(localParent, entry.name),
+            );
+          }
+          downloaded += 1;
+        } catch {
+          failed.push(entry.name);
+        }
+      }
+      if (failed.length === 0) {
+        onNotify(`已下载 ${downloaded} 个项目到 ${localParent}`, "success");
+      } else {
+        onNotify(
+          `已下载 ${downloaded} 个项目，失败 ${failed.length} 个：${failed.join("、")}`,
+          "error",
+        );
+      }
     } catch (downloadError) {
       onNotify(`下载失败：${api.errorMessage(downloadError)}`, "error");
     } finally {
       setBusy(null);
     }
+  };
+
+  const download = async (entry: SftpEntry) => {
+    const targets = data ? downloadTargetsForEntry(data.entries, selectedPaths, entry) : [entry];
+    await downloadEntries(targets);
   };
 
   const createFolder = async () => {
@@ -728,8 +799,9 @@ export default function FileBrowserPanel({
           </div>
         )}
         {data?.entries.map((entry) => {
-          const selected = selectedPath === entry.path;
-          const downloading = busy === `download:${entry.path}`;
+          const selected = selectedPaths.includes(entry.path);
+          const downloading =
+            busy === `download:${entry.path}` || (busy === "download:multi" && selected);
           const isFolderDropTarget = entry.isDir && dropTargetFolderPath === entry.path;
           return (
             <div
@@ -766,17 +838,30 @@ export default function FileBrowserPanel({
               <button
                 type="button"
                 className="file-entry-main"
-                onClick={() => {
+                onClick={(event) => {
+                  if (event.shiftKey) {
+                    const paths = data?.entries.map((item) => item.path) ?? [];
+                    setSelectedPaths(selectRangePaths(paths, selectionAnchorRef.current, entry.path));
+                    return;
+                  }
+                  if (event.ctrlKey || event.metaKey) {
+                    selectionAnchorRef.current = entry.path;
+                    setSelectedPaths((current) => toggleSelectedPath(current, entry.path, true));
+                    return;
+                  }
                   if (entry.isDir) void navigate(entry.path);
-                  else setSelectedPath(entry.path);
+                  else {
+                    selectionAnchorRef.current = entry.path;
+                    setSelectedPaths([entry.path]);
+                  }
                 }}
                 onDoubleClick={() => {
                   if (!entry.isDir) openEditor(entry);
                 }}
                 title={
                   entry.isDir
-                    ? `打开文件夹 ${entry.name} · 也可以把本地文件拖到这里直接上传到此文件夹`
-                    : `${entry.name} · 双击打开编辑 · ${formatMode(entry)} · ${formatBytes(entry.size)}`
+                    ? `打开文件夹 ${entry.name} · 按住 Ctrl 可多选 · 按住 Shift 可选中一段 · 也可以把本地文件拖到这里直接上传到此文件夹`
+                    : `${entry.name} · 双击打开编辑 · 按住 Ctrl 可多选 · 按住 Shift 可选中一段 · ${formatMode(entry)} · ${formatBytes(entry.size)}`
                 }
               >
                 <span className="file-entry-icon">
@@ -798,8 +883,16 @@ export default function FileBrowserPanel({
                 className="file-entry-download"
                 onClick={() => void download(entry)}
                 disabled={busy !== null}
-                title={`下载 ${entry.name}`}
-                aria-label={`下载 ${entry.name}`}
+                title={
+                  selectedPaths.length > 1 && selected
+                    ? `下载选中的 ${selectedPaths.length} 项`
+                    : `下载 ${entry.name}`
+                }
+                aria-label={
+                  selectedPaths.length > 1 && selected
+                    ? `下载选中的 ${selectedPaths.length} 项`
+                    : `下载 ${entry.name}`
+                }
               >
                 {downloading ? (
                   <LoaderCircle size={13} className="spin" />
@@ -813,8 +906,25 @@ export default function FileBrowserPanel({
       </div>
 
       <div className="file-panel-foot">
-        <span>{data ? `${data.entries.length} 项` : "SFTP"}</span>
-        <span>双击编辑 · 右键操作</span>
+        <span>
+          {data
+            ? selectedEntries.length > 0
+              ? `已选 ${selectedEntries.length} 项 · 共 ${data.entries.length} 项`
+              : `${data.entries.length} 项`
+            : "SFTP"}
+        </span>
+        {selectedEntries.length > 1 ? (
+          <button
+            type="button"
+            className="file-panel-download-selected"
+            disabled={busy !== null}
+            onClick={() => void downloadEntries(selectedEntries)}
+          >
+            {busy === "download:multi" ? "正在下载…" : `下载选中的 ${selectedEntries.length} 项`}
+          </button>
+        ) : (
+          <span>Ctrl 多选 · Shift 连选 · 双击编辑 · 右键操作</span>
+        )}
       </div>
 
       {dragOver && !dropTargetFolderPath && (
@@ -876,7 +986,9 @@ export default function FileBrowserPanel({
                     }}
                   >
                     <Download size={14} />
-                    下载
+                    {selectedEntries.length > 1 && selectedPaths.includes(contextMenu.entry.path)
+                      ? `下载选中的 ${selectedEntries.length} 项`
+                      : "下载"}
                   </button>
                 </>
               ) : (
@@ -901,7 +1013,9 @@ export default function FileBrowserPanel({
                     }}
                   >
                     <Download size={14} />
-                    下载
+                    {selectedEntries.length > 1 && selectedPaths.includes(contextMenu.entry.path)
+                      ? `下载选中的 ${selectedEntries.length} 项`
+                      : "下载"}
                   </button>
                 </>
               )}

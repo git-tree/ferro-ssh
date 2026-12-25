@@ -1,12 +1,12 @@
 {
   "name": "ferro-ssh",
   "private": true,
-  "version": "0.9.10",
+  "version": "0.9.11",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node tests/quickConnect.test.mjs && node tests/tauriConfig.test.mjs && node tests/terminalThemes.test.mjs && node tests/uiPreferences.test.mjs && node tests/textFileFormat.test.mjs && node tests/terminalSearch.test.mjs && node tests/quickCommands.test.mjs && node tests/tabOrder.test.mjs",
+    "test": "node tests/quickConnect.test.mjs && node tests/tauriConfig.test.mjs && node tests/terminalThemes.test.mjs && node tests/uiPreferences.test.mjs && node tests/textFileFormat.test.mjs && node tests/terminalSearch.test.mjs && node tests/quickCommands.test.mjs && node tests/tabOrder.test.mjs && node tests/fileSelection.test.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

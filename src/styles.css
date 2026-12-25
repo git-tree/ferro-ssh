@@ -10724,10 +10724,32 @@ input:focus-visible {
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 6px 10px 7px;
   border-top: 1px solid #182636;
   color: #4f6a80;
   font-size: 8px;
+}
+
+.file-panel-download-selected {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  border-radius: 999px;
+  background: rgba(94, 234, 212, 0.08);
+  color: #9ef0e6;
+  font-family: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.file-panel-download-selected:hover:not(:disabled) {
+  background: rgba(94, 234, 212, 0.14);
+}
+
+.file-panel-download-selected:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .file-drop-overlay {
@@ -10867,6 +10889,12 @@ input:focus-visible {
 :root[data-theme="light"] .file-entry.is-selected {
   border-color: rgba(13, 148, 136, 0.28);
   background: rgba(13, 148, 136, 0.06);
+}
+
+:root[data-theme="light"] .file-panel-download-selected {
+  border-color: rgba(13, 148, 136, 0.28);
+  background: rgba(13, 148, 136, 0.08);
+  color: #0f766e;
 }
 
 :root[data-theme="light"] .file-entry-copy strong {
