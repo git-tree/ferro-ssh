@@ -30,9 +30,10 @@ import type {
   TerminalPalette,
   TerminalPalettePreference,
 } from "../lib/terminalThemes";
-import type {
-  AppBackgroundOptions,
-  AppBackgroundSettings,
+import {
+  APP_BACKGROUND_DEFAULTS,
+  type AppBackgroundOptions,
+  type AppBackgroundSettings,
 } from "../lib/appBackground";
 import type {
   AutoBackupItem,
@@ -65,6 +66,7 @@ interface SettingsModalProps {
   onChooseBackground: () => void | Promise<void>;
   onClearBackground: () => void;
   onUpdateBackgroundOptions: (patch: Partial<AppBackgroundOptions>) => void;
+  onResetBackgroundOptions: () => void;
   autoBackupSettings: AutoBackupSettingsView | null;
   autoBackups: AutoBackupItem[];
   autoBackupBusy: string | null;
@@ -139,6 +141,7 @@ export default function SettingsModal({
   onChooseBackground,
   onClearBackground,
   onUpdateBackgroundOptions,
+  onResetBackgroundOptions,
   autoBackupSettings,
   autoBackups,
   autoBackupBusy,
@@ -519,6 +522,25 @@ export default function SettingsModal({
                         <option value="contain">完整显示 · 居中留边</option>
                       </select>
                     </label>
+                  </div>
+                  <div className="background-reset-row">
+                    <button
+                      type="button"
+                      className="btn btn-secondary background-reset-btn"
+                      onClick={onResetBackgroundOptions}
+                      disabled={
+                        backgroundBusy ||
+                        (background.enabled === APP_BACKGROUND_DEFAULTS.enabled &&
+                          background.opacity === APP_BACKGROUND_DEFAULTS.opacity &&
+                          background.blur === APP_BACKGROUND_DEFAULTS.blur &&
+                          background.dim === APP_BACKGROUND_DEFAULTS.dim &&
+                          background.fit === APP_BACKGROUND_DEFAULTS.fit)
+                      }
+                    >
+                      <RotateCcw size={13} />
+                      恢复默认
+                    </button>
+                    <span>恢复不透明度、模糊、遮罩和铺放方式的默认值，已选图片会保留。</span>
                   </div>
                   <p className="background-settings-hint">
                     背景图片会按长边 2400px 自动压缩并保存到本机；GIF 使用首帧。关闭全局背景会保留已选图片，移除背景后立即恢复默认界面，原有终端配色与设置不受影响。

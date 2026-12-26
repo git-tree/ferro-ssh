@@ -19,6 +19,8 @@ import {
   Zap,
 } from "lucide-react";
 import { folderColorStyle } from "../lib/folderColors";
+import { copyTextToClipboard, sshCommand } from "../lib/sshCopy";
+import ConnectionContextMenu, { connectionMenuPosition } from "./ConnectionContextMenu";
 import TtyFace, { type TtyFaceMood } from "./TtyFace";
 import type { Connection, Folder as FolderModel } from "../types";
 
@@ -41,6 +43,8 @@ interface SidebarProps {
   onNewInFolder: (folder: FolderModel) => void;
   onEdit: (connection: Connection) => void;
   onDelete: (connection: Connection) => void;
+  onDuplicate: (connection: Connection) => void;
+  onNotify: (message: string, tone?: "info" | "success" | "error") => void;
   onConnect: (connection: Connection) => void;
   onQuickConnect: (raw: string) => boolean;
   onConnectionDragStart: (connectionId: string) => void;
@@ -94,6 +98,8 @@ export default function Sidebar({
   onNewInFolder,
   onEdit,
   onDelete,
+  onDuplicate,
+  onNotify,
   onConnect,
   onQuickConnect,
   onConnectionDragStart,
@@ -105,6 +111,11 @@ export default function Sidebar({
   const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(readCollapsedFolders);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
+  const [connectionMenu, setConnectionMenu] = useState<{
+    connection: Connection;
+    x: number;
+    y: number;
+  } | null>(null);
 
   useEffect(() => {
     try {
@@ -246,6 +257,24 @@ export default function Sidebar({
     onOpenFolder(folder);
   };
 
+  const copyConnectionValue = async (text: string, message: string) => {
+    if (await copyTextToClipboard(text)) onNotify(message, "success");
+    else onNotify("复制失败：无法访问系统剪贴板", "error");
+  };
+
+  const openConnectionMenu = (
+    event: { preventDefault: () => void; stopPropagation: () => void; clientX: number; clientY: number },
+    connection: Connection,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedConnectionId(connection.id);
+    setConnectionMenu({
+      connection,
+      ...connectionMenuPosition(event.clientX, event.clientY),
+    });
+  };
+
   const renderConnection = (connection: Connection, draggable = true) => {
     const tone = avatarTone(connection.name || connection.host);
     const live = liveConnectionIds.has(connection.id);
@@ -256,6 +285,7 @@ export default function Sidebar({
         className={`connection-card ${live ? "is-live" : ""} ${selected ? "is-selected" : ""} ${isDragSource ? "is-drag-source" : ""}`}
         key={connection.id}
         data-connection-id={connection.id}
+        onContextMenu={(event) => openConnectionMenu(event, connection)}
       >
         <button
           type="button"
@@ -314,15 +344,6 @@ export default function Sidebar({
       <aside className="sidebar sidebar-rail" aria-label="连接中心已折叠">
         <button
           type="button"
-          className="rail-brand-button"
-          onClick={onOpenHome}
-          title="打开首页"
-          aria-label="打开首页"
-        >
-          <TtyFace mood={appIcon} size={34} className="brand-icon tty-brand-icon" alt="Ferro SSH" />
-        </button>
-        <button
-          type="button"
           className="rail-toggle-button"
           onClick={onToggleCenter}
           title="展开连接中心"
@@ -330,6 +351,15 @@ export default function Sidebar({
           aria-expanded={false}
         >
           <PanelLeftOpen size={18} />
+        </button>
+        <button
+          type="button"
+          className="rail-brand-button"
+          onClick={onOpenHome}
+          title="打开首页"
+          aria-label="打开首页"
+        >
+          <TtyFace mood={appIcon} size={34} className="brand-icon tty-brand-icon" alt="Ferro SSH" />
         </button>
         <span className="rail-divider" />
         <span className="rail-count" title={`${connections.length} 个已保存的连接`}>
@@ -344,6 +374,16 @@ export default function Sidebar({
   return (
     <aside className={`sidebar ${draggingConnectionId ? "is-dragging-active" : ""}`}>
       <div className="brand">
+        <button
+          type="button"
+          className="sidebar-center-toggle"
+          onClick={onToggleCenter}
+          title="折叠连接中心"
+          aria-label="折叠连接中心"
+          aria-expanded={true}
+        >
+          <PanelLeftClose size={18} />
+        </button>
         <button type="button" className="brand-button" onClick={onOpenHome} title="打开首页">
           <TtyFace mood={appIcon} size={39} className="brand-icon tty-brand-icon" alt="Ferro SSH" />
           <span className="brand-copy">
@@ -391,16 +431,6 @@ export default function Sidebar({
             </div>
           </div>
           <div className="section-actions">
-            <button
-              className="icon-button section-collapse-button"
-              type="button"
-              onClick={onToggleCenter}
-              title="折叠连接中心"
-              aria-label="折叠连接中心"
-              aria-expanded={true}
-            >
-              <PanelLeftClose size={16} />
-            </button>
             <button
               className="icon-button"
               type="button"
@@ -493,6 +523,10 @@ export default function Sidebar({
                     onDragOver={(event) => handleFolderDragOver(event, folder.id)}
                     onDragLeave={(event) => handleFolderDragLeave(event, folder.id)}
                     onDrop={(event) => handleFolderDrop(event, folder.id)}
+                    onContextMenu={(event) => {
+                      if ((event.target as Element | null)?.closest?.(".connection-card")) return;
+                      event.preventDefault();
+                    }}
                   >
                     <div className="folder-row">
                       <button
@@ -614,9 +648,27 @@ export default function Sidebar({
         </div>
         <div className="sidebar-version">
           <span className="version-dot" />
-          Ferro SSH <span>v0.9.4</span>
+          Ferro SSH <span>v0.9.13</span>
         </div>
       </div>
+      {connectionMenu && (
+        <ConnectionContextMenu
+          x={connectionMenu.x}
+          y={connectionMenu.y}
+          title={connectionMenu.connection.name}
+          onConnect={() => onConnect(connectionMenu.connection)}
+          onCopyCommand={() =>
+            void copyConnectionValue(sshCommand(connectionMenu.connection), "已复制 SSH 命令")
+          }
+          onCopyHost={() =>
+            void copyConnectionValue(connectionMenu.connection.host, "已复制主机地址")
+          }
+          onDuplicate={() => onDuplicate(connectionMenu.connection)}
+          onEdit={() => onEdit(connectionMenu.connection)}
+          onDelete={() => onDelete(connectionMenu.connection)}
+          onDismiss={() => setConnectionMenu(null)}
+        />
+      )}
     </aside>
   );
 }

@@ -5,6 +5,8 @@ import {
   isBackgroundImageDataUrl,
   normalizeBackgroundOptions,
   TERMINAL_BACKGROUND_ALPHA,
+  TERMINAL_BACKGROUND_ALPHA_LIGHT,
+  terminalBackgroundAlphaForPalette,
 } from "../src/lib/appBackground.ts";
 import {
   clampAiPanelWidth,
@@ -76,6 +78,10 @@ assert.equal(isAppBackgroundActive({ dataUrl: "data:image/webp;base64,AAAA", ena
 assert.equal(isAppBackgroundActive({ dataUrl: "data:image/webp;base64,AAAA", enabled: false }), false);
 assert.equal(isAppBackgroundActive({ dataUrl: null, enabled: true }), false);
 assert.equal(TERMINAL_BACKGROUND_ALPHA < 1, true);
+assert.equal(TERMINAL_BACKGROUND_ALPHA_LIGHT < TERMINAL_BACKGROUND_ALPHA, true);
+assert.equal(terminalBackgroundAlphaForPalette(false, "#f8fafc"), 1);
+assert.equal(terminalBackgroundAlphaForPalette(true, "#0a0e15"), TERMINAL_BACKGROUND_ALPHA);
+assert.equal(terminalBackgroundAlphaForPalette(true, "#f8fafc"), TERMINAL_BACKGROUND_ALPHA_LIGHT);
 assert.equal(isBackgroundImageDataUrl("data:image/webp;base64," + "A".repeat(40)), true);
 assert.equal(isBackgroundImageDataUrl("javascript:alert(1)"), false);
 assert.equal(isBackgroundImageDataUrl("data:text/html;base64,AAAA"), false);

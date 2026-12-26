@@ -36,6 +36,7 @@ import {
 } from "./lib/appUpdate";
 import { readDefaultAppIcon, writeDefaultAppIcon } from "./lib/appIcon";
 import { broadcastTargetIdsForWorkspace } from "./lib/broadcastScope";
+import { rememberSshCloseConfirmed, shouldConfirmSshClose } from "./lib/sshCloseConfirm";
 import { reorderWorkspaceTabs, type TabDropPlace } from "./lib/tabOrder";
 import {
   readSystemTheme,
@@ -53,6 +54,7 @@ import {
   type QuickCommandInput,
 } from "./lib/quickCommands";
 import {
+  APP_BACKGROUND_DEFAULTS,
   clearAppBackgroundImage,
   isAppBackgroundActive,
   loadAppBackground,
@@ -60,7 +62,7 @@ import {
   prepareBackgroundDataUrl,
   saveAppBackgroundImage,
   saveAppBackgroundOptions,
-  TERMINAL_BACKGROUND_ALPHA,
+  terminalBackgroundAlphaForPalette,
   type AppBackgroundOptions,
   type AppBackgroundSettings,
 } from "./lib/appBackground";
@@ -273,6 +275,7 @@ export default function App() {
     | null
   >(null);
   const [appClosePrompt, setAppClosePrompt] = useState(false);
+  const [skipSshCloseConfirm, setSkipSshCloseConfirm] = useState(() => !shouldConfirmSshClose());
   const allowAppCloseRef = useRef(false);
   const [windowMaximized, setWindowMaximized] = useState(false);
   const [hostKeyQueue, setHostKeyQueue] = useState<HostKeyRequest[]>([]);
@@ -420,6 +423,15 @@ export default function App() {
     window.addEventListener("resize", handleViewportResize);
     return () => window.removeEventListener("resize", handleViewportResize);
   }, []);
+
+  const resetBackgroundOptions = () => {
+    setAppBackground((previous) => {
+      const next = { ...previous, ...APP_BACKGROUND_DEFAULTS };
+      saveAppBackgroundOptions(next);
+      return next;
+    });
+    pushToast("已恢复背景图片默认设置", "success");
+  };
 
   const updateBackgroundOptions = (patch: Partial<AppBackgroundOptions>) => {
     setAppBackground((previous) => {
@@ -1100,31 +1112,13 @@ export default function App() {
     }
   };
 
-  const requestCloseConnectionTab = (id: string) => {
-    const tab = tabsRef.current.find((item) => item.id === id);
-    if (!tab) return;
-    if (tab.kind === "group") {
-      setConnectionClosePrompt({ mode: "one", id, title: tab.title });
-      return;
-    }
-    if (tab.kind === "terminal") {
-      setConnectionClosePrompt({ mode: "one", id, title: tab.name });
-      return;
-    }
-    closeTab(id);
-  };
+  type ConnectionClosePrompt =
+    | { mode: "one"; id: string; title: string }
+    | { mode: "all"; count: number }
+    | { mode: "session"; id: string; title: string }
+    | { mode: "group-sessions"; groupId: string; title: string; count: number };
 
-  const requestCloseAllConnections = () => {
-    const count = tabsRef.current.filter(
-      (tab) => tab.kind === "group" || (tab.kind === "terminal" && !tab.groupId),
-    ).length;
-    if (count === 0) return;
-    setConnectionClosePrompt({ mode: "all", count });
-  };
-
-  const confirmConnectionClose = async () => {
-    const prompt = connectionClosePrompt;
-    if (!prompt) return;
+  const executeConnectionClose = (prompt: ConnectionClosePrompt) => {
     if (prompt.mode === "one" || prompt.mode === "session") {
       closeTab(prompt.id);
     } else if (prompt.mode === "group-sessions") {
@@ -1135,6 +1129,44 @@ export default function App() {
         .map((tab) => tab.id);
       for (const id of ids) closeTab(id);
     }
+  };
+
+  const requestConnectionClose = (prompt: ConnectionClosePrompt) => {
+    if (skipSshCloseConfirm) {
+      executeConnectionClose(prompt);
+      return;
+    }
+    setConnectionClosePrompt(prompt);
+  };
+
+  const requestCloseConnectionTab = (id: string) => {
+    const tab = tabsRef.current.find((item) => item.id === id);
+    if (!tab) return;
+    if (tab.kind === "group") {
+      requestConnectionClose({ mode: "one", id, title: tab.title });
+      return;
+    }
+    if (tab.kind === "terminal") {
+      requestConnectionClose({ mode: "one", id, title: tab.name });
+      return;
+    }
+    closeTab(id);
+  };
+
+  const requestCloseAllConnections = () => {
+    const count = tabsRef.current.filter(
+      (tab) => tab.kind === "group" || (tab.kind === "terminal" && !tab.groupId),
+    ).length;
+    if (count === 0) return;
+    requestConnectionClose({ mode: "all", count });
+  };
+
+  const confirmConnectionClose = async () => {
+    const prompt = connectionClosePrompt;
+    if (!prompt) return;
+    rememberSshCloseConfirmed();
+    setSkipSshCloseConfirm(true);
+    executeConnectionClose(prompt);
     setConnectionClosePrompt(null);
   };
 
@@ -1146,7 +1178,7 @@ export default function App() {
       return;
     }
     if (!tab.groupId) {
-      setConnectionClosePrompt({ mode: "one", id, title: tab.name });
+      requestConnectionClose({ mode: "one", id, title: tab.name });
       return;
     }
     const group = current.find((item) => item.kind === "group" && item.id === tab.groupId);
@@ -1159,7 +1191,7 @@ export default function App() {
       group && group.kind === "group" && group.mode === "connection"
         ? `${groupTitle} · 会话 ${index + 1}`
         : tab.name;
-    setConnectionClosePrompt({ mode: "session", id, title });
+    requestConnectionClose({ mode: "session", id, title });
   };
 
   const requestCloseAllSessions = (groupId: string) => {
@@ -1170,7 +1202,7 @@ export default function App() {
       (item) => item.kind === "terminal" && item.groupId === groupId,
     ).length;
     if (count === 0) return;
-    setConnectionClosePrompt({
+    requestConnectionClose({
       mode: "group-sessions",
       groupId,
       title: group.title,
@@ -1560,7 +1592,10 @@ export default function App() {
     "--status-panel-width": `${effectiveStatusPanelWidth}px`,
   } as CSSProperties;
   const backgroundActive = isAppBackgroundActive(appBackground);
-  const terminalBackgroundAlpha = backgroundActive ? TERMINAL_BACKGROUND_ALPHA : 1;
+  const terminalBackgroundAlpha = terminalBackgroundAlphaForPalette(
+    backgroundActive,
+    terminalPalette.colors.background,
+  );
   const activeMonitorConnectionId = activeFocusedSession?.connectionId ?? null;
   const activeMonitorConnection =
     connections.find((connection) => connection.id === activeMonitorConnectionId) ?? null;
@@ -1610,6 +1645,8 @@ export default function App() {
         }
         onEdit={(connection) => setModal({ mode: "edit", connection })}
         onDelete={(connection) => setDeleteTarget(connection)}
+        onDuplicate={duplicateConnection}
+        onNotify={pushToast}
         onConnect={openSession}
         onQuickConnect={handleQuickConnect}
         onConnectionDragStart={setDraggingConnectionId}
@@ -2027,6 +2064,8 @@ export default function App() {
                 <span className="confirm-subtext">
                   将断开 {connectionClosePrompt.count} 个连接标签及其会话，首页和文件夹页面会保留。
                 </span>
+                <br />
+                <span className="confirm-subtext">确认后，之后关闭 SSH 将不再提示。</span>
               </>
             ) : connectionClosePrompt.mode === "group-sessions" ? (
               <>
@@ -2035,18 +2074,24 @@ export default function App() {
                 <span className="confirm-subtext">
                   将断开 {connectionClosePrompt.count} 个 SSH 会话，并关闭这个工作区标签。
                 </span>
+                <br />
+                <span className="confirm-subtext">确认后，之后关闭 SSH 将不再提示。</span>
               </>
             ) : connectionClosePrompt.mode === "session" ? (
               <>
                 确定断开并关闭 <strong>「{connectionClosePrompt.title}」</strong> 吗？
                 <br />
                 <span className="confirm-subtext">该 SSH 会话会立即断开，此操作无法撤销。</span>
+                <br />
+                <span className="confirm-subtext">确认后，之后关闭 SSH 将不再提示。</span>
               </>
             ) : (
               <>
                 确定断开并关闭 <strong>「{connectionClosePrompt.title}」</strong> 吗？
                 <br />
                 <span className="confirm-subtext">其中的 SSH 会话会立即断开，此操作无法撤销。</span>
+                <br />
+                <span className="confirm-subtext">确认后，之后关闭 SSH 将不再提示。</span>
               </>
             )
           }
@@ -2209,6 +2254,7 @@ export default function App() {
           onChooseBackground={chooseBackgroundImage}
           onClearBackground={clearBackgroundImage}
           onUpdateBackgroundOptions={updateBackgroundOptions}
+          onResetBackgroundOptions={resetBackgroundOptions}
           autoBackupSettings={autoBackupSettings}
           autoBackups={autoBackups}
           autoBackupBusy={autoBackupBusy}

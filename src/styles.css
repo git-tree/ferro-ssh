@@ -244,9 +244,29 @@ input:focus-visible {
 
 .brand {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 19px 16px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px 19px 16px 12px;
+}
+
+.sidebar-center-toggle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(94, 234, 212, 0.3);
+  border-radius: 10px;
+  background: rgba(94, 234, 212, 0.08);
+  color: #8ce8dd;
+  cursor: pointer;
+}
+
+.sidebar-center-toggle:hover {
+  border-color: rgba(94, 234, 212, 0.6);
+  background: rgba(94, 234, 212, 0.15);
+  color: #cefff8;
 }
 
 .brand-icon {
@@ -4127,6 +4147,18 @@ input:focus-visible {
 }
 
 /* Sidebar */
+:root[data-theme="light"] .sidebar-center-toggle {
+  border-color: rgba(13, 148, 136, 0.28);
+  background: rgba(13, 148, 136, 0.06);
+  color: #0f766e;
+}
+
+:root[data-theme="light"] .sidebar-center-toggle:hover {
+  border-color: rgba(13, 148, 136, 0.5);
+  background: rgba(13, 148, 136, 0.1);
+  color: #0b5e58;
+}
+
 :root[data-theme="light"] .sidebar {
   background:
     radial-gradient(340px 200px at 0% 0%, rgba(13, 148, 136, 0.07), transparent 72%),
@@ -12913,6 +12945,7 @@ body.is-resizing-pane * {
 
 .app-shell.has-app-background .welcome,
 .app-shell.has-app-background .folder-view,
+.app-shell.has-app-background .empty-workspace,
 .app-shell.has-app-background .terminal-pane,
 .app-shell.has-app-background .terminal-stage,
 .app-shell.has-app-background .session-group,
@@ -12921,7 +12954,8 @@ body.is-resizing-pane * {
 .app-shell.has-app-background .terminal-stack,
 .app-shell.has-app-background .connection-workspace-stage,
 .app-shell.has-app-background .connection-workspace-pane,
-.app-shell.has-app-background .session-tile-body {
+.app-shell.has-app-background .session-tile-body,
+.app-shell.has-app-background .file-panel-list {
   background: transparent !important;
 }
 
@@ -13011,6 +13045,18 @@ body.is-resizing-pane * {
 :root[data-theme="light"] .app-shell.has-app-background .status-host-line,
 :root[data-theme="light"] .app-shell.has-app-background .status-card {
   background: rgba(255, 255, 255, 0.42);
+}
+
+:root[data-theme="light"] .app-shell.has-app-background .file-panel-list,
+:root[data-theme="light"] .app-shell.has-app-background .ai-composer,
+:root[data-theme="light"] .app-shell.has-app-background .quick-commands-search,
+:root[data-theme="light"] .app-shell.has-app-background .quick-command-card {
+  background: rgba(255, 255, 255, 0.34) !important;
+}
+
+:root[data-theme="light"] .app-shell.has-app-background .file-entry:hover,
+:root[data-theme="light"] .app-shell.has-app-background .status-process-row:not(.status-process-header):hover {
+  background: rgba(255, 255, 255, 0.46);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -13143,6 +13189,25 @@ body.is-resizing-pane * {
   font-size: 10px;
 }
 
+.background-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.background-reset-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.background-reset-row span {
+  color: #6b8298;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .background-settings-hint {
   margin: 11px 0 0;
   color: #5f788e;
@@ -13172,6 +13237,14 @@ body.is-resizing-pane * {
   border-color: #cbdee9;
   background: #ffffff;
   color: #23415a;
+}
+
+:root[data-theme="light"] .background-reset-row span {
+  color: #6a8296;
+}
+
+:root[data-theme="light"] .connection-context-menu button.danger {
+  color: #e11d48;
 }
 
 :root[data-theme="light"] .background-file-hint,
@@ -14014,6 +14087,21 @@ body.is-resizing-pane * {
 
 .connection-tab-menu {
   width: 168px;
+}
+
+.connection-context-menu {
+  width: 208px;
+}
+
+.connection-context-menu button.danger,
+.terminal-context-menu.connection-context-menu button.danger {
+  color: #fb8b9b;
+}
+
+.connection-context-menu button.danger:hover,
+.terminal-context-menu.connection-context-menu button.danger:hover {
+  background: rgba(251, 113, 133, 0.12);
+  color: #ffd0d7;
 }
 
 .terminal-context-submenu.is-left {

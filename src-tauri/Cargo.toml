@@ -1,6 +1,6 @@
 [package]
 name = "ferro-ssh"
-version = "0.9.12"
+version = "0.9.13"
 description = "Ferro SSH - a fast, secure cross-platform SSH terminal"
 authors = ["Ferro SSH"]
 edition = "2021"
@@ -30,6 +30,11 @@ tauri-plugin-process = "2.4.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 keyring = { version = "3.6.3", features = ["windows-native"] }
+windows = { version = "0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [target."cfg(target_os = \"macos\")".dependencies]
 keyring = { version = "3.6.3", features = ["apple-native"] }

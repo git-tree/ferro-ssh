@@ -27,6 +27,27 @@ export const APP_BACKGROUND_DEFAULTS: AppBackgroundOptions = {
 
 /** Terminal canvas opacity while a global background image is visible. */
 export const TERMINAL_BACKGROUND_ALPHA = 0.58;
+/** Light terminal palettes need a thinner veil so the photo stays visible. */
+export const TERMINAL_BACKGROUND_ALPHA_LIGHT = 0.16;
+
+export function isLightHexColor(hex: string): boolean {
+  const value = hex.replace("#", "");
+  if (!/^[0-9a-fA-F]{6}$/.test(value)) return false;
+  const red = Number.parseInt(value.slice(0, 2), 16);
+  const green = Number.parseInt(value.slice(2, 4), 16);
+  const blue = Number.parseInt(value.slice(4, 6), 16);
+  return (red * 299 + green * 587 + blue * 114) / 1000 >= 160;
+}
+
+export function terminalBackgroundAlphaForPalette(
+  backgroundActive: boolean,
+  paletteBackground: string,
+): number {
+  if (!backgroundActive) return 1;
+  return isLightHexColor(paletteBackground)
+    ? TERMINAL_BACKGROUND_ALPHA_LIGHT
+    : TERMINAL_BACKGROUND_ALPHA;
+}
 
 export function isAppBackgroundActive(
   background: Pick<AppBackgroundSettings, "dataUrl" | "enabled">,
