@@ -35,6 +35,7 @@ import {
   type AppUpdateProgress,
 } from "./lib/appUpdate";
 import { readDefaultAppIcon, writeDefaultAppIcon } from "./lib/appIcon";
+import { broadcastTargetIdsForWorkspace } from "./lib/broadcastScope";
 import { reorderWorkspaceTabs, type TabDropPlace } from "./lib/tabOrder";
 import {
   readSystemTheme,
@@ -622,7 +623,7 @@ export default function App() {
     }
     const payload = commandPayload(item.command);
     const targets = broadcastActive
-      ? connectedTerminalIds.filter((id) => id !== session.id)
+      ? broadcastTargetIds.filter((id) => id !== session.id)
       : [];
     try {
       await api.writeSession(session.id, payload);
@@ -1440,21 +1441,18 @@ export default function App() {
     terminalWorkspaceActive && filePanelOpen && activeWorkspaceId && activeSftpSession,
   );
 
-  const connectedTerminalIds = useMemo(
-    () =>
-      terminalTabs
-        .filter((tab) => tab.status === "connected")
-        .map((tab) => tab.id),
-    [terminalTabs],
+  const broadcastTargetIds = useMemo(
+    () => broadcastTargetIdsForWorkspace(activeTab, terminalTabs),
+    [activeTab, terminalTabs],
   );
-  const broadcastActive = broadcastEnabled && connectedTerminalIds.length >= 2;
+  const broadcastActive = broadcastEnabled && broadcastTargetIds.length >= 2;
 
   useEffect(() => {
-    if (broadcastEnabled && connectedTerminalIds.length < 2) {
+    if (broadcastEnabled && broadcastTargetIds.length < 2) {
       setBroadcastEnabled(false);
-      pushToast("同步输入已关闭：已连接的 SSH 会话不足 2 个", "info");
+      pushToast("同步输入已关闭：当前窗口里已连接的 SSH 会话不足 2 个", "info");
     }
-  }, [broadcastEnabled, connectedTerminalIds.length, pushToast]);
+  }, [broadcastEnabled, broadcastTargetIds.length, pushToast]);
 
   const toggleBroadcast = () => {
     if (broadcastActive) {
@@ -1462,12 +1460,12 @@ export default function App() {
       pushToast("同步输入已关闭", "info");
       return;
     }
-    if (connectedTerminalIds.length < 2) {
-      pushToast("至少连接 2 个 SSH 会话后才能开启同步输入", "info");
+    if (broadcastTargetIds.length < 2) {
+      pushToast("当前窗口至少连接 2 个 SSH 会话后才能开启同步输入", "info");
       return;
     }
     setBroadcastEnabled(true);
-    pushToast(`同步输入已开启：将发送到 ${connectedTerminalIds.length} 个已连接会话`, "success");
+    pushToast(`同步输入已开启：将发送到当前窗口的 ${broadcastTargetIds.length} 个已连接会话`, "success");
   };
 
   const liveConnectionIds = useMemo(
@@ -1663,7 +1661,7 @@ export default function App() {
           windowMaximized={windowMaximized}
           onNew={() => setModal({ mode: "create" })}
           onOpenHome={openHome}
-          connectedCount={connectedTerminalIds.length}
+          connectedCount={broadcastTargetIds.length}
           broadcastEnabled={broadcastActive}
           onToggleBroadcast={toggleBroadcast}
           theme={theme}
@@ -1804,7 +1802,7 @@ export default function App() {
               </span>
               <span className="broadcast-bar-copy">
                 <strong>同步输入已开启</strong>
-                <span>当前终端的输入会同时发送到 {connectedTerminalIds.length} 个已连接会话</span>
+                <span>当前终端的输入会同时发送到本窗口的 {broadcastTargetIds.length} 个已连接会话</span>
               </span>
               <button
                 type="button"
@@ -1835,8 +1833,8 @@ export default function App() {
                 onStatus={updateTabStatus}
                 onClose={closeTab}
                 onReconnect={reconnectTab}
-                broadcastEnabled={broadcastActive}
-                broadcastTargetIds={connectedTerminalIds}
+                broadcastEnabled={false}
+                broadcastTargetIds={[]}
                 onInput={(data) => handleTerminalInput(tab.id, data)}
                 onCwdReported={handleTerminalCwdReported}
                 onAddQuickCommand={openQuickCommandFromSelection}
@@ -1867,8 +1865,10 @@ export default function App() {
                 onTerminalInput={handleTerminalInput}
                 onFocusSession={handleGroupFocus}
                 onCwdReported={handleTerminalCwdReported}
-                broadcastEnabled={broadcastActive}
-                broadcastTargetIds={connectedTerminalIds}
+                broadcastEnabled={broadcastActive && activeTab?.kind === "group" && activeTab.id === group.id}
+                broadcastTargetIds={
+                  activeTab?.kind === "group" && activeTab.id === group.id ? broadcastTargetIds : []
+                }
                 onAddQuickCommand={openQuickCommandFromSelection}
               />
             ))}

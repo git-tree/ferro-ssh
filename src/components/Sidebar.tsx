@@ -102,6 +102,7 @@ export default function Sidebar({
 }: SidebarProps) {
   const [quickValue, setQuickValue] = useState("");
   const [query, setQuery] = useState("");
+  const [selectedConnectionId, setSelectedConnectionId] = useState<string | null>(null);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(readCollapsedFolders);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
 
@@ -249,17 +250,25 @@ export default function Sidebar({
     const tone = avatarTone(connection.name || connection.host);
     const live = liveConnectionIds.has(connection.id);
     const isDragSource = draggingConnectionId === connection.id;
+    const selected = selectedConnectionId === connection.id;
     return (
       <div
-        className={`connection-card ${live ? "is-live" : ""} ${isDragSource ? "is-drag-source" : ""}`}
+        className={`connection-card ${live ? "is-live" : ""} ${selected ? "is-selected" : ""} ${isDragSource ? "is-drag-source" : ""}`}
         key={connection.id}
         data-connection-id={connection.id}
       >
         <button
           type="button"
           className="connection-main"
-          onClick={() => onConnect(connection)}
-          title={`连接到 ${connection.username}@${connection.host}:${connection.port} · 可拖动到文件夹`}
+          onClick={() => setSelectedConnectionId(connection.id)}
+          onDoubleClick={() => onConnect(connection)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              onConnect(connection);
+            }
+          }}
+          title={`单击选中，双击连接到 ${connection.username}@${connection.host}:${connection.port} · 可拖动到文件夹`}
           draggable={draggable}
           onDragStart={draggable ? (event) => startConnectionDrag(event, connection) : undefined}
           onDragEnd={draggable ? endConnectionDrag : undefined}

@@ -459,10 +459,10 @@ export default function TabBar({
         disabled={connectedCount < 2}
         title={
           connectedCount < 2
-            ? "至少连接 2 个 SSH 会话后可同步输入"
+            ? "当前窗口至少连接 2 个 SSH 会话后可同步输入"
             : broadcastEnabled
-              ? `关闭同步输入（当前 ${connectedCount} 个已连接会话）`
-              : `开启同步输入：把当前终端的输入发送到全部 ${connectedCount} 个已连接会话`
+              ? `关闭同步输入（当前窗口 ${connectedCount} 个已连接会话）`
+              : `开启同步输入：把当前终端的输入发送到本窗口的 ${connectedCount} 个已连接会话`
         }
       >
         <Radio size={14} />

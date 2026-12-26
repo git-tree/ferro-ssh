@@ -549,6 +549,11 @@ input:focus-visible {
   border-color: #1e2c3c;
 }
 
+.connection-card.is-selected .connection-main {
+  background: #152433;
+  border-color: rgba(94, 234, 212, 0.34);
+}
+
 .connection-card.is-live .connection-main {
   background: linear-gradient(90deg, rgba(94, 234, 212, 0.075), rgba(94, 234, 212, 0.015));
   border-color: rgba(94, 234, 212, 0.15);
@@ -4276,6 +4281,11 @@ input:focus-visible {
 :root[data-theme="light"] .connection-main:hover {
   border-color: #d7e3ee;
   background: #eff4f9;
+}
+
+:root[data-theme="light"] .connection-card.is-selected .connection-main {
+  background: #e7f4f2;
+  border-color: rgba(13, 148, 136, 0.34);
 }
 
 :root[data-theme="light"] .connection-card.is-live .connection-main {

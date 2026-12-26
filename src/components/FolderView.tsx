@@ -256,7 +256,7 @@ export default function FolderView({
               <h1>{folder.name}</h1>
               <p>
                 {count > 0
-                  ? `这个文件夹中有 ${count} 个 SSH 连接，可切换卡片 / 列表展示，勾选多个连接可并发打开。`
+                  ? `这个文件夹中有 ${count} 个 SSH 连接，可切换卡片 / 列表展示。列表里单击只选中，双击才连接；勾选多个连接可并发打开。`
                   : "这个文件夹中还没有 SSH 连接。"}
               </p>
             </div>
@@ -479,19 +479,27 @@ export default function FolderView({
                           }`}
                           data-connection-id={connection.id}
                           tabIndex={0}
-                          title="点击 SSH 行直接连接"
+                          title="单击选中，双击连接"
                           onClick={(event) => {
+                            const target = event.target as HTMLElement;
+                            if (target.closest("button, a, input, label, [data-ssh-menu-root]")) return;
+                            toggleSelect(connection.id);
+                          }}
+                          onDoubleClick={(event) => {
                             const target = event.target as HTMLElement;
                             if (target.closest("button, a, input, label, [data-ssh-menu-root]")) return;
                             onConnect(connection);
                           }}
                           onKeyDown={(event) => {
-                            if (
-                              event.target === event.currentTarget &&
-                              (event.key === "Enter" || event.key === " ")
-                            ) {
+                            if (event.target !== event.currentTarget) return;
+                            if (event.key === "Enter") {
                               event.preventDefault();
                               onConnect(connection);
+                              return;
+                            }
+                            if (event.key === " ") {
+                              event.preventDefault();
+                              toggleSelect(connection.id);
                             }
                           }}
                         >
