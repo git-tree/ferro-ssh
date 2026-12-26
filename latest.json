@@ -1,14 +1,14 @@
 {
-  "version": "0.9.12",
-  "notes": "SSH 列表改为双击连接，单击只选中；同步输入只作用于当前窗口。",
-  "pub_date": "2026-12-26T03:10:38Z",
+  "version": "0.9.13",
+  "notes": "连接中心文件夹不再弹出右键菜单。右键 SSH 可复制命令、主机地址、复制连接、编辑和删除。折叠和展开按钮保持在同一位置。更换默认图标时任务栏图标一起更新。背景图片设置可恢复默认。浅色主题下全局背景重新可见。首次关闭 SSH 会确认，之后不再提示。",
+  "pub_date": "2026-12-26T10:49:59.355Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeE9lNy93ZDlXNmhMeUpNUHg4YkpXb290S1l2MWZ6UVNnQVZEM0tvNmtzQ05qT0xia3R4YmNaaHRpNXhvWlU1OXdSWlh0WndqZ1BuTHNUS25MMWpjZEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU0MTkxCWZpbGU6RmVycm8gU1NIXzAuOS4xMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjEyCnNQSVBqUDNHUHBZYStvMm1vQzU0ZCtxSHR3cUh3ZTJVUmNxenZ5V3ZHQkFINEhlaTkvWGMvNWJIT0tCbGdyZmIrSGxsQTJsVERjUE9ZRTlLS3dzREF3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEtqWlM1VWt4MWZyL0xGZ3ZHL21LN1FwZGlIOSt6aE5nNE5rMVczQlV1bHNFNlJMTVdudndEcHVtOGs0YmV3cFZleHk1aHdKUFd2MnJKWTBNSzBYeGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjgyMTk2CWZpbGU6RmVycm8gU1NIXzAuOS4xM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjEzCmUwN24vRmlMMndxaWllQVNuUThuNnV2QUlVaDZJdXdML1AxVmtxc1Q2MEJkNE55a3Zyd1RzaFg4WFhTZzY5RWE3aXFOaDk5c0d0ZVNneFFNVHRDeUFBPT0K",
       "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
     },
     "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeE9lNy93ZDlXNmhMeUpNUHg4YkpXb290S1l2MWZ6UVNnQVZEM0tvNmtzQ05qT0xia3R4YmNaaHRpNXhvWlU1OXdSWlh0WndqZ1BuTHNUS25MMWpjZEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU0MTkxCWZpbGU6RmVycm8gU1NIXzAuOS4xMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjEyCnNQSVBqUDNHUHBZYStvMm1vQzU0ZCtxSHR3cUh3ZTJVUmNxenZ5V3ZHQkFINEhlaTkvWGMvNWJIT0tCbGdyZmIrSGxsQTJsVERjUE9ZRTlLS3dzREF3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEtqWlM1VWt4MWZyL0xGZ3ZHL21LN1FwZGlIOSt6aE5nNE5rMVczQlV1bHNFNlJMTVdudndEcHVtOGs0YmV3cFZleHk1aHdKUFd2MnJKWTBNSzBYeGdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjgyMTk2CWZpbGU6RmVycm8gU1NIXzAuOS4xM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjEzCmUwN24vRmlMMndxaWllQVNuUThuNnV2QUlVaDZJdXdML1AxVmtxc1Q2MEJkNE55a3Zyd1RzaFg4WFhTZzY5RWE3aXFOaDk5c0d0ZVNneFFNVHRDeUFBPT0K",
       "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
     }
   }
