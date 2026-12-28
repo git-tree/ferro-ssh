@@ -26,7 +26,7 @@ use crate::{
 };
 
 const SFTP_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
-const SFTP_EDIT_MAX_BYTES: u64 = 4 * 1024 * 1024;
+const SFTP_EDIT_MAX_BYTES: u64 = 32 * 1024 * 1024;
 const SFTP_UPLOAD_CHUNK: usize = 64 * 1024;
 const SFTP_PROGRESS_STEP: u64 = 256 * 1024;
 const SFTP_REQUEST_TIMEOUT_SECS: u64 = 120;
@@ -955,7 +955,7 @@ pub async fn sftp_read_file(
         let declared_size = metadata.size.unwrap_or(0);
         if declared_size > SFTP_EDIT_MAX_BYTES {
             return Err(format!(
-                "文件超过 4 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
+                "文件超过 32 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
                 declared_size
             ));
         }
@@ -965,7 +965,7 @@ pub async fn sftp_read_file(
             .map_err(|error| sftp_error(&format!("读取远程文件 {remote_path} 失败"), error))?;
         if data.len() as u64 > SFTP_EDIT_MAX_BYTES {
             return Err(format!(
-                "文件超过 4 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
+                "文件超过 32 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
                 data.len()
             ));
         }
@@ -993,7 +993,7 @@ pub async fn sftp_write_file(
         .decode(data_base64.as_bytes())
         .map_err(|_| "保存数据编码无效".to_string())?;
     if data.len() as u64 > SFTP_EDIT_MAX_BYTES {
-        return Err("保存内容超过 4 MB 编辑上限".into());
+        return Err("保存内容超过 32 MB 编辑上限".into());
     }
     let (mut handle, session) = open_sftp(&app, &connection_id).await?;
     let result: Result<SftpTransferResult, String> = async {

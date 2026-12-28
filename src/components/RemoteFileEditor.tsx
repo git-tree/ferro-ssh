@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { LoaderCircle, Save, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
+import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
+import { languages } from "@codemirror/language-data";
+import { openSearchPanel } from "@codemirror/search";
+import { EditorState, type Extension } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
+import { LoaderCircle, Replace, Save, Search, X } from "lucide-react";
 import * as api from "../lib/api";
 import {
   base64ToBytes,
@@ -14,21 +19,58 @@ import {
   type LineEnding,
   type SaveLineEnding,
 } from "../lib/textFileFormat";
-import type { SftpEntry } from "../types";
+import type { SftpEntry, Theme } from "../types";
 import ConfirmDialog from "./ConfirmDialog";
 import TtyFace from "./TtyFace";
 
 interface RemoteFileEditorProps {
   connectionId: string;
   entry: SftpEntry;
+  appTheme: Theme;
   onClose: () => void;
   onSaved: () => void;
   onNotify: (message: string, tone?: "info" | "success" | "error") => void;
 }
 
+const SEARCH_PHRASES = EditorState.phrases.of({
+  Find: "查找",
+  Replace: "替换",
+  next: "下一个",
+  previous: "上一个",
+  all: "全部",
+  "match case": "区分大小写",
+  regexp: "正则",
+  "by word": "全词",
+  replace: "替换",
+  "replace all": "全部替换",
+  close: "关闭",
+  "current match": "当前匹配",
+  "on line": "位于行",
+  "Go to line": "跳转到行",
+  go: "跳转",
+});
+
+const EDITOR_THEME = EditorView.theme({
+  "&": {
+    height: "100%",
+    fontSize: "12.5px",
+  },
+  ".cm-scroller": {
+    fontFamily: "var(--font-mono)",
+    lineHeight: "20px",
+  },
+  ".cm-content": {
+    padding: "8px 0",
+  },
+  ".cm-gutters": {
+    border: "none",
+  },
+});
+
 export default function RemoteFileEditor({
   connectionId,
   entry,
+  appTheme,
   onClose,
   onSaved,
   onNotify,
@@ -42,15 +84,14 @@ export default function RemoteFileEditor({
   const [saveEnding, setSaveEnding] = useState<SaveLineEnding>("lf");
   const [hadBom, setHadBom] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const gutterRef = useRef<HTMLDivElement | null>(null);
+  const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null);
+  const editorRef = useRef<ReactCodeMirrorRef | null>(null);
 
   const dirty =
     content !== originalContent ||
     saveEnding !== defaultSaveLineEnding(originalEnding) ||
     hadBom;
   const lineCount = countLines(content);
-  const showGutter = lineCount <= 20000;
   const windowsLike = originalEnding === "crlf" || originalEnding === "mixed" || originalEnding === "cr";
 
   const statusText = useMemo(() => {
@@ -62,6 +103,27 @@ export default function RemoteFileEditor({
     if (dirty) parts.push("未保存");
     return parts.join(" · ");
   }, [dirty, lineCount, saveEnding]);
+
+  const extensions = useMemo<Extension[]>(() => {
+    const next: Extension[] = [
+      SEARCH_PHRASES,
+      EDITOR_THEME,
+      keymap.of([
+        {
+          key: "Mod-s",
+          preventDefault: true,
+          run: () => {
+            void save();
+            return true;
+          },
+        },
+      ]),
+    ];
+    if (languageSupport) next.push(languageSupport);
+    return next;
+    // save closes over the latest editor state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [content, dirty, error, languageSupport, saveEnding, saving, loading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,7 +153,22 @@ export default function RemoteFileEditor({
   }, [connectionId, entry.path]);
 
   useEffect(() => {
-    if (!loading && !error) textareaRef.current?.focus();
+    let cancelled = false;
+    const match = LanguageDescription.matchFilename(languages, entry.name);
+    if (!match) {
+      setLanguageSupport(null);
+      return;
+    }
+    void match.load().then((support) => {
+      if (!cancelled) setLanguageSupport(support);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [entry.name]);
+
+  useEffect(() => {
+    if (!loading && !error) editorRef.current?.view?.focus();
   }, [loading, error]);
 
   const requestClose = () => {
@@ -101,28 +178,6 @@ export default function RemoteFileEditor({
       return;
     }
     onClose();
-  };
-
-  useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        void save();
-        return;
-      }
-      if (event.key === "Escape" && !confirmClose) {
-        event.preventDefault();
-        requestClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-    // save/requestClose close over the latest editor state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [confirmClose, content, dirty, error, saveEnding, saving]);
-
-  const convertTo = (next: SaveLineEnding) => {
-    setSaveEnding(next);
   };
 
   const save = async () => {
@@ -143,132 +198,160 @@ export default function RemoteFileEditor({
     }
   };
 
-  const onEditorKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    const field = event.currentTarget;
-    const start = field.selectionStart;
-    const end = field.selectionEnd;
-    const next = `${content.slice(0, start)}\t${content.slice(end)}`;
-    setContent(next);
-    requestAnimationFrame(() => {
-      field.selectionStart = start + 1;
-      field.selectionEnd = start + 1;
-    });
+  const openFind = (replace: boolean) => {
+    const view = editorRef.current?.view;
+    if (!view) return;
+    openSearchPanel(view);
+    if (!replace) return;
+    const replaceField = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+    replaceField?.focus();
   };
 
-  return createPortal(
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void save();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        openFind(false);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "h") {
+        event.preventDefault();
+        openFind(true);
+        return;
+      }
+      if (event.key === "Escape" && !confirmClose) {
+        const searchOpen = Boolean(editorRef.current?.view?.dom.querySelector(".cm-search"));
+        if (searchOpen) return;
+        event.preventDefault();
+        requestClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+    // save/requestClose close over the latest editor state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmClose, content, dirty, error, saveEnding, saving]);
+
+  return (
     <>
-      <div
-        className="remote-editor-backdrop"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) requestClose();
-        }}
-      >
-        <div
-          className="remote-editor-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="remote-editor-title"
-        >
-          <div className="remote-editor-head">
-            <div className="remote-editor-title">
-              <strong id="remote-editor-title">{entry.name}</strong>
-              <small title={entry.path}>{entry.path}</small>
-            </div>
-            <div className="remote-editor-head-actions">
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => convertTo("lf")}
-                disabled={loading || saving || Boolean(error)}
-                title="把换行改成 Linux LF，避免 Windows CRLF 导致 Shell 脚本无法执行"
-              >
-                转为 Linux 格式
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => convertTo("crlf")}
-                disabled={loading || saving || Boolean(error)}
-                title="把换行改成 Windows CRLF"
-              >
-                转为 Windows 格式
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => void save()}
-                disabled={loading || saving || Boolean(error) || !dirty}
-              >
-                {saving ? <LoaderCircle size={13} className="spin" /> : <Save size={13} />}
-                {saving ? "保存中…" : "保存"}
-              </button>
-              <button
-                type="button"
-                className="modal-close"
-                onClick={requestClose}
-                disabled={saving}
-                aria-label="关闭编辑器"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      <section className="remote-editor-dock" aria-label={`编辑 ${entry.name}`}>
+        <div className="remote-editor-head">
+          <div className="remote-editor-title">
+            <strong id="remote-editor-title">{entry.name}</strong>
+            <small title={entry.path}>{entry.path}</small>
           </div>
-
-          {!loading && !error && (windowsLike || hadBom) && (
-            <div className="remote-editor-banner" role="status">
-              {hadBom ? "检测到 UTF-8 BOM。" : null}
-              {windowsLike
-                ? `检测到 ${lineEndingLabel(originalEnding)}。Windows 换行或 BOM 可能导致 Shell 脚本无法执行，建议转为 Linux 格式后再保存。`
-                : "保存时会去掉 BOM，避免影响脚本开头的解释器声明。"}
-            </div>
-          )}
-
-          {loading && (
-            <div className="remote-editor-state">
-              <TtyFace mood="sleepy" size={36} alt="" />
-              <span>正在通过 SSH 读取远程文件…</span>
-            </div>
-          )}
-
-          {error && (
-            <div className="remote-editor-state is-error" role="alert">
-              <TtyFace mood="error" size={36} alt="" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {!loading && !error && (
-            <div className="remote-editor-body">
-              {showGutter && (
-                <div className="remote-editor-gutter" ref={gutterRef} aria-hidden="true">
-                  {Array.from({ length: lineCount }, (_, index) => (
-                    <div key={index}>{index + 1}</div>
-                  ))}
-                </div>
-              )}
-              <textarea
-                ref={textareaRef}
-                className="remote-editor-textarea"
-                value={content}
-                spellCheck={false}
-                wrap="off"
-                onChange={(event) => setContent(event.target.value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"))}
-                onKeyDown={onEditorKeyDown}
-                onScroll={(event) => {
-                  if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop;
-                }}
-              />
-            </div>
-          )}
-
-          <div className="remote-editor-foot">
-            <span>{statusText}</span>
-            <span>Ctrl+S 保存 · Esc 关闭</span>
+          <div className="remote-editor-head-actions">
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => openFind(false)}
+              disabled={loading || Boolean(error)}
+              title="查找（Ctrl+F）"
+            >
+              <Search size={13} />
+              查找
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => openFind(true)}
+              disabled={loading || Boolean(error)}
+              title="替换（Ctrl+H）"
+            >
+              <Replace size={13} />
+              替换
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setSaveEnding("lf")}
+              disabled={loading || saving || Boolean(error)}
+              title="把换行改成 Linux LF，避免 Windows CRLF 导致 Shell 脚本无法执行"
+            >
+              转为 Linux 格式
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setSaveEnding("crlf")}
+              disabled={loading || saving || Boolean(error)}
+              title="把换行改成 Windows CRLF"
+            >
+              转为 Windows 格式
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => void save()}
+              disabled={loading || saving || Boolean(error) || !dirty}
+            >
+              {saving ? <LoaderCircle size={13} className="spin" /> : <Save size={13} />}
+              {saving ? "保存中…" : "保存"}
+            </button>
+            <button
+              type="button"
+              className="modal-close"
+              onClick={requestClose}
+              disabled={saving}
+              aria-label="关闭编辑器"
+            >
+              <X size={16} />
+            </button>
           </div>
         </div>
-      </div>
+
+        {!loading && !error && (windowsLike || hadBom) && (
+          <div className="remote-editor-banner" role="status">
+            {hadBom ? "检测到 UTF-8 BOM。" : null}
+            {windowsLike
+              ? `检测到 ${lineEndingLabel(originalEnding)}。Windows 换行或 BOM 可能导致 Shell 脚本无法执行，建议转为 Linux 格式后再保存。`
+              : "保存时会去掉 BOM，避免影响脚本开头的解释器声明。"}
+          </div>
+        )}
+
+        {loading && (
+          <div className="remote-editor-state">
+            <TtyFace mood="sleepy" size={36} alt="" />
+            <span>正在通过 SSH 读取远程文件…</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="remote-editor-state is-error" role="alert">
+            <TtyFace mood="error" size={36} alt="" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="remote-editor-body">
+            <CodeMirror
+              ref={editorRef}
+              value={content}
+              height="100%"
+              theme={appTheme === "light" ? "light" : "dark"}
+              extensions={extensions}
+              basicSetup={{
+                lineNumbers: true,
+                foldGutter: true,
+                highlightActiveLine: true,
+                searchKeymap: true,
+              }}
+              onChange={(value) => setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"))}
+            />
+          </div>
+        )}
+
+        <div className="remote-editor-foot">
+          <span>{statusText}</span>
+          <span>Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
+        </div>
+      </section>
 
       {confirmClose && (
         <ConfirmDialog
@@ -283,7 +366,6 @@ export default function RemoteFileEditor({
           }}
         />
       )}
-    </>,
-    document.body,
+    </>
   );
 }

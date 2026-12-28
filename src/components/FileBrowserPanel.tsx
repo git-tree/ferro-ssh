@@ -40,7 +40,6 @@ import {
 } from "../lib/sftpUpload";
 import type { SftpEntry, SftpListResult, SftpUploadProgress } from "../types";
 import ConfirmDialog from "./ConfirmDialog";
-import RemoteFileEditor from "./RemoteFileEditor";
 import TtyFace from "./TtyFace";
 
 interface FileBrowserPanelProps {
@@ -53,6 +52,8 @@ interface FileBrowserPanelProps {
   onPathResolved: (path: string) => void;
   onClose: () => void;
   onNotify: (message: string, tone?: "info" | "success" | "error") => void;
+  onOpenFile: (entry: SftpEntry) => void;
+  refreshNonce?: number;
   onCdInTerminal?: (path: string) => void;
 }
 
@@ -221,6 +222,8 @@ export default function FileBrowserPanel({
   onPathResolved,
   onClose,
   onNotify,
+  onOpenFile,
+  refreshNonce = 0,
   onCdInTerminal,
 }: FileBrowserPanelProps) {
   const [data, setData] = useState<SftpListResult | null>(null);
@@ -237,7 +240,6 @@ export default function FileBrowserPanel({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
-  const [editingEntry, setEditingEntry] = useState<SftpEntry | null>(null);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
   const [uploadProgress, setUploadProgress] = useState<SftpUploadProgress | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -321,13 +323,13 @@ export default function FileBrowserPanel({
 
   useEffect(() => {
     const clearSelection = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || contextMenu || fileDialog || editingEntry) return;
+      if (event.key !== "Escape" || contextMenu || fileDialog) return;
       setSelectedPaths([]);
       selectionAnchorRef.current = null;
     };
     window.addEventListener("keydown", clearSelection);
     return () => window.removeEventListener("keydown", clearSelection);
-  }, [contextMenu, fileDialog, editingEntry]);
+  }, [contextMenu, fileDialog]);
 
   useEffect(() => {
     if (!fileDialog) return;
@@ -349,6 +351,13 @@ export default function FileBrowserPanel({
   const refresh = async () => {
     await load(currentPathRef.current);
   };
+
+  useEffect(() => {
+    if (!refreshNonce) return;
+    void refresh();
+    // refresh closes over the latest loader.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshNonce]);
 
   useEffect(() => {
     let unlisten: UnlistenFn | null = null;
@@ -618,7 +627,7 @@ export default function FileBrowserPanel({
     setContextMenu(null);
     setSelectedPaths([entry.path]);
     selectionAnchorRef.current = entry.path;
-    setEditingEntry(entry);
+    onOpenFile(entry);
   };
 
   const selectedEntries = data ? selectedEntriesInOrder(data.entries, selectedPaths) : [];
@@ -1443,15 +1452,6 @@ export default function FileBrowserPanel({
         />
       )}
 
-      {editingEntry && (
-        <RemoteFileEditor
-          connectionId={connectionId}
-          entry={editingEntry}
-          onClose={() => setEditingEntry(null)}
-          onSaved={() => void refresh()}
-          onNotify={onNotify}
-        />
-      )}
     </div>
   );
 }

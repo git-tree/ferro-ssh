@@ -8,6 +8,7 @@ import AiAssistantPanel from "./components/AiAssistantPanel";
 import ConnectionModal from "./components/ConnectionModal";
 import ConfirmDialog from "./components/ConfirmDialog";
 import FileBrowserPanel from "./components/FileBrowserPanel";
+import RemoteFileEditor from "./components/RemoteFileEditor";
 import FolderModal from "./components/FolderModal";
 import FolderView from "./components/FolderView";
 import HostKeyModal from "./components/HostKeyModal";
@@ -131,6 +132,7 @@ import type {
   HostKeyRequest,
   SessionGroupTab,
   SessionStatus,
+  SftpEntry,
   TabInfo as TerminalTab,
   Theme,
   ThemePreference,
@@ -336,6 +338,10 @@ export default function App() {
     }
   });
   const [filePanelPaths, setFilePanelPaths] = useState<Record<string, string | null>>({});
+  const [editingFile, setEditingFile] = useState<{ connectionId: string; entry: SftpEntry } | null>(
+    null,
+  );
+  const [filePanelRefreshNonce, setFilePanelRefreshNonce] = useState(0);
   const [focusedSessionByGroup, setFocusedSessionByGroup] = useState<Record<string, string>>({});
   const [highlightRules, setHighlightRules] =
     useState<TerminalHighlightRule[]>(readHighlightRules);
@@ -1808,6 +1814,10 @@ export default function App() {
                   onPathResolved={(path) => updateFilePanelPath(activeFilePathOwnerId, path)}
                   onClose={() => setFilePanelOpen(false)}
                   onNotify={pushToast}
+                  onOpenFile={(entry) =>
+                    setEditingFile({ connectionId: activeSftpConnectionId, entry })
+                  }
+                  refreshNonce={filePanelRefreshNonce}
                 />
                 <ResizeHandle
                   className="file-panel-resize-handle"
@@ -1832,6 +1842,17 @@ export default function App() {
             )}
 
             <div className="terminal-workspace-main">
+          {editingFile && terminalWorkspaceActive && (
+            <RemoteFileEditor
+              key={`${editingFile.connectionId}:${editingFile.entry.path}`}
+              connectionId={editingFile.connectionId}
+              entry={editingFile.entry}
+              appTheme={theme}
+              onClose={() => setEditingFile(null)}
+              onSaved={() => setFilePanelRefreshNonce((current) => current + 1)}
+              onNotify={pushToast}
+            />
+          )}
           {terminalWorkspaceActive && broadcastActive && (
             <div className="broadcast-bar" role="status">
               <span className="broadcast-bar-icon">
