@@ -1,15 +1,15 @@
 {
-  "version": "0.9.14",
-  "notes": "上传文件会先确认，确认后才开始上传；大文件上传会显示进度。SSH 标签和子会话需要双击关闭按钮才会关闭，单击不会关闭。第一次双击关闭仍会确认，之后不再提示。",
-  "pub_date": "2026-12-28T03:51:10.311Z",
-  "platforms": {
-    "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEFpaVZScnd1aUFacDFDcFUyc21UelEwemQ4d0tMaCs2MzdFOUZPeVhjNHprVDNER256a0dFaGNUb0JrTDFEMXJQNUliT3VJSmdhSDAybjFKUERmRndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDI5NjM5CWZpbGU6RmVycm8gU1NIXzAuOS4xNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjE0Clp5bENlek0yaVRmdW5jMHorb1VrQTZCQ21SckZBeXRWTWcybzZwOTMzRXBWVDNzMVNCRmhhb3NSSnlqbGZONEI2S0svajB0SVV0dU5UZ1RaSHFhWEJRPT0K",
-      "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
-    },
-    "windows-x86_64-nsis": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEFpaVZScnd1aUFacDFDcFUyc21UelEwemQ4d0tMaCs2MzdFOUZPeVhjNHprVDNER256a0dFaGNUb0JrTDFEMXJQNUliT3VJSmdhSDAybjFKUERmRndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDI5NjM5CWZpbGU6RmVycm8gU1NIXzAuOS4xNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjE0Clp5bENlek0yaVRmdW5jMHorb1VrQTZCQ21SckZBeXRWTWcybzZwOTMzRXBWVDNzMVNCRmhhb3NSSnlqbGZONEI2S0svajB0SVV0dU5UZ1RaSHFhWEJRPT0K",
-      "url": "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
-    }
-  }
+    "version":  "0.9.15",
+    "notes":  "上传进度显示在文件面板顶部，上传过程中仍可刷新目录、切换路径和使用终端。单文件上传上限提高到 2 GB。",
+    "pub_date":  "2026-12-28T06:32:28Z",
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEh1d21yemsxbFY5cWVxenFoeXZya3NSQXZYbCt0SzcxOVc2QVBRaHd5dUdHdlF5eUNDQ2JrNWdSK3BkRjlob0VGMGNISUdlb3NmNnFxdXdkOXdNckEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDM5NDQwCWZpbGU6RmVycm8gU1NIXzAuOS4xNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjE1CkFOZVVGQUpNdTR1RndPdks2aEE4NVNwUWtKSnhsNTNseEFzblRaYmJERVdtMUsrc1ZycTN3ZDczWWluKzJXR1M2aFFRZWNqaUtMU0UzcW9JN0NLL0R3PT0K",
+                                             "url":  "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
+                                         },
+                      "windows-x86_64-nsis":  {
+                                                  "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEh1d21yemsxbFY5cWVxenFoeXZya3NSQXZYbCt0SzcxOVc2QVBRaHd5dUdHdlF5eUNDQ2JrNWdSK3BkRjlob0VGMGNISUdlb3NmNnFxdXdkOXdNckEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDM5NDQwCWZpbGU6RmVycm8gU1NIXzAuOS4xNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjE1CkFOZVVGQUpNdTR1RndPdks2aEE4NVNwUWtKSnhsNTNseEFzblRaYmJERVdtMUsrc1ZycTN3ZDczWWluKzJXR1M2aFFRZWNqaUtMU0UzcW9JN0NLL0R3PT0K",
+                                                  "url":  "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
+                                              }
+                  }
 }
