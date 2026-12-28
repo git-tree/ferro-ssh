@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import {
   ArrowUp,
@@ -30,7 +31,13 @@ import {
   selectedEntriesInOrder,
   toggleSelectedPath,
 } from "../lib/fileSelection";
-import type { SftpEntry, SftpListResult } from "../types";
+import {
+  formatUploadBytes,
+  uploadProgressLabel,
+  uploadProgressPercent,
+} from "../lib/sftpUpload";
+import type { SftpEntry, SftpListResult, SftpUploadProgress } from "../types";
+import ConfirmDialog from "./ConfirmDialog";
 import RemoteFileEditor from "./RemoteFileEditor";
 import TtyFace from "./TtyFace";
 
@@ -142,6 +149,25 @@ async function fileToBase64(file: File): Promise<string> {
   return btoa(binary);
 }
 
+type PendingUpload =
+  | {
+      kind: "local";
+      remoteDir: string;
+      files: { name: string; sizeBytes: number; path: string }[];
+    }
+  | {
+      kind: "drop";
+      remoteDir: string;
+      files: File[];
+    };
+
+function pendingUploadFiles(pending: PendingUpload) {
+  if (pending.kind === "local") {
+    return pending.files.map((file) => ({ name: file.name, sizeBytes: file.sizeBytes }));
+  }
+  return pending.files.map((file) => ({ name: file.name, sizeBytes: file.size }));
+}
+
 function entryIcon(entry: SftpEntry) {
   if (entry.isDir) return <Folder size={16} fill="currentColor" strokeWidth={1.5} />;
   if (entry.isSymlink) return <Link2 size={15} />;
@@ -178,6 +204,8 @@ export default function FileBrowserPanel({
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [editingEntry, setEditingEntry] = useState<SftpEntry | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<SftpUploadProgress | null>(null);
 
   const currentPathRef = useRef<string | null>(requestedPath);
   const lastRequestRef = useRef<string | null | undefined>(undefined);
@@ -287,8 +315,24 @@ export default function FileBrowserPanel({
     await load(currentPathRef.current);
   };
 
+  useEffect(() => {
+    let unlisten: UnlistenFn | null = null;
+    let cancelled = false;
+    void listen<SftpUploadProgress>("sftp-upload://progress", (event) => {
+      if (event.payload.connectionId !== connectionId) return;
+      setUploadProgress(event.payload);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [connectionId]);
+
   const pickAndUpload = async () => {
-    if (!data || busy) return;
+    if (!data || busy || pendingUpload) return;
     try {
       const selection = await openDialog({
         multiple: true,
@@ -297,41 +341,63 @@ export default function FileBrowserPanel({
       });
       const paths = Array.isArray(selection) ? selection : selection ? [selection] : [];
       if (paths.length === 0) return;
-      setBusy("upload");
-      const uploaded = await api.sftpUploadLocal(connectionId, paths, data.path);
-      onNotify(
-        `已上传 ${uploaded.length} 个文件到 ${data.path}`,
-        "success",
-      );
-      await refresh();
+      const files = await api.sftpLocalFileInfo(paths);
+      setPendingUpload({
+        kind: "local",
+        remoteDir: data.path,
+        files: files.map((file) => ({
+          name: file.fileName,
+          sizeBytes: file.sizeBytes,
+          path: file.path,
+        })),
+      });
     } catch (uploadError) {
-      onNotify(`上传失败：${api.errorMessage(uploadError)}`, "error");
-    } finally {
-      setBusy(null);
+      onNotify(`无法准备上传：${api.errorMessage(uploadError)}`, "error");
     }
   };
 
-  const handleDrop = async (event: DragEvent<HTMLDivElement>, targetPathOverride?: string) => {
+  const handleDrop = (event: DragEvent<HTMLDivElement>, targetPathOverride?: string) => {
     event.preventDefault();
     event.stopPropagation();
     setDragOver(false);
     setDropTargetFolderPath(null);
     const targetPath = targetPathOverride ?? data?.path;
-    if (!data || !targetPath || busy) return;
+    if (!data || !targetPath || busy || pendingUpload) return;
     const files = Array.from(event.dataTransfer.files ?? []);
     if (files.length === 0) return;
+    setPendingUpload({ kind: "drop", remoteDir: targetPath, files });
+  };
+
+  const confirmUpload = async () => {
+    const pending = pendingUpload;
+    if (!pending) return;
     setBusy("upload");
+    setUploadProgress(null);
     try {
-      for (const file of files) {
-        const encoded = await fileToBase64(file);
-        await api.sftpUploadBytes(connectionId, targetPath, file.name, encoded);
+      if (pending.kind === "local") {
+        const uploaded = await api.sftpUploadLocal(
+          connectionId,
+          pending.files.map((file) => file.path),
+          pending.remoteDir,
+        );
+        onNotify(`已上传 ${uploaded.length} 个文件到 ${pending.remoteDir}`, "success");
+      } else {
+        for (const file of pending.files) {
+          const encoded = await fileToBase64(file);
+          await api.sftpUploadBytes(connectionId, pending.remoteDir, file.name, encoded);
+        }
+        onNotify(`已上传 ${pending.files.length} 个文件到 ${pending.remoteDir}`, "success");
       }
-      onNotify(`已上传 ${files.length} 个文件到 ${targetPath}`, "success");
+      setPendingUpload(null);
       await refresh();
     } catch (uploadError) {
-      onNotify(`拖拽上传失败：${api.errorMessage(uploadError)}`, "error");
+      onNotify(
+        `${pending.kind === "drop" ? "拖拽上传" : "上传"}失败：${api.errorMessage(uploadError)}`,
+        "error",
+      );
     } finally {
       setBusy(null);
+      setUploadProgress(null);
     }
   };
 
@@ -735,6 +801,15 @@ export default function FileBrowserPanel({
         </button>
         <span className="file-panel-drop-hint">或拖文件到这里</span>
       </div>
+
+      {busy === "upload" && (
+        <div className="file-upload-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgressPercent(uploadProgress) ?? undefined}>
+          <div className="file-upload-progress-bar">
+            <span style={{ width: `${uploadProgressPercent(uploadProgress) ?? 12}%` }} />
+          </div>
+          <small>{uploadProgressLabel(uploadProgress)}</small>
+        </div>
+      )}
 
       {newFolderOpen && (
         <div className="file-panel-new-folder">
@@ -1280,6 +1355,45 @@ export default function FileBrowserPanel({
             </div>
           </div>
         </div>
+      )}
+
+      {pendingUpload && (
+        <ConfirmDialog
+          title="确认上传文件？"
+          description={
+            <>
+              <span>
+                将上传 {pendingUploadFiles(pendingUpload).length} 个文件到{" "}
+                <strong>{pendingUpload.remoteDir}</strong>。确认后才会开始上传。
+              </span>
+              <ul className="file-upload-confirm-list">
+                {pendingUploadFiles(pendingUpload).map((file) => (
+                  <li key={`${file.name}-${file.sizeBytes}`}>
+                    <span>{file.name}</span>
+                    <small>{formatUploadBytes(file.sizeBytes)}</small>
+                  </li>
+                ))}
+              </ul>
+            </>
+          }
+          extra={
+            busy === "upload" ? (
+              <div className="file-upload-progress in-dialog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgressPercent(uploadProgress) ?? undefined}>
+                <div className="file-upload-progress-bar">
+                  <span style={{ width: `${uploadProgressPercent(uploadProgress) ?? 12}%` }} />
+                </div>
+                <small>{uploadProgressLabel(uploadProgress)}</small>
+              </div>
+            ) : null
+          }
+          confirmLabel="开始上传"
+          busyLabel="正在上传…"
+          onCancel={() => {
+            if (busy === "upload") return;
+            setPendingUpload(null);
+          }}
+          onConfirm={confirmUpload}
+        />
       )}
 
       {editingEntry && (

@@ -13,8 +13,8 @@ use russh::{
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::FileAttributes;
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
-use tokio::io::AsyncWriteExt;
+use tauri::{AppHandle, Emitter, Manager};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::{
     ssh::{authenticate, host_identity, ConnectError},
@@ -23,6 +23,8 @@ use crate::{
 
 const SFTP_MAX_BYTES: u64 = 128 * 1024 * 1024;
 const SFTP_EDIT_MAX_BYTES: u64 = 4 * 1024 * 1024;
+const SFTP_UPLOAD_CHUNK: usize = 64 * 1024;
+const SFTP_PROGRESS_STEP: u64 = 256 * 1024;
 
 struct SftpClientHandler {
     app: AppHandle,
@@ -84,6 +86,27 @@ pub struct SftpTransferResult {
     pub remote_path: String,
     pub file_name: String,
     pub size_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpLocalFileInfo {
+    pub path: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpUploadProgress {
+    pub connection_id: String,
+    pub file_name: String,
+    pub file_index: u32,
+    pub file_count: u32,
+    pub transferred: u64,
+    pub total: u64,
+    pub overall_transferred: u64,
+    pub overall_total: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -308,6 +331,110 @@ fn local_file_name(path: &str) -> Result<(String, PathBuf), String> {
     Ok((name, local_path.to_path_buf()))
 }
 
+fn emit_upload_progress(app: &AppHandle, progress: SftpUploadProgress) {
+    let _ = app.emit("sftp-upload://progress", progress);
+}
+
+async fn write_remote_with_progress<R>(
+    app: &AppHandle,
+    connection_id: &str,
+    file_name: &str,
+    file_index: u32,
+    file_count: u32,
+    overall_offset: u64,
+    overall_total: u64,
+    total: u64,
+    mut reader: R,
+    remote: &mut (impl tokio::io::AsyncWrite + Unpin),
+) -> Result<u64, String>
+where
+    R: tokio::io::AsyncRead + Unpin,
+{
+    let mut buffer = vec![0_u8; SFTP_UPLOAD_CHUNK];
+    let mut transferred = 0_u64;
+    let mut last_emitted = 0_u64;
+    emit_upload_progress(
+        app,
+        SftpUploadProgress {
+            connection_id: connection_id.to_string(),
+            file_name: file_name.to_string(),
+            file_index,
+            file_count,
+            transferred,
+            total,
+            overall_transferred: overall_offset,
+            overall_total,
+        },
+    );
+    loop {
+        let read = reader
+            .read(&mut buffer)
+            .await
+            .map_err(|error| format!("读取 {file_name} 失败：{error}"))?;
+        if read == 0 {
+            break;
+        }
+        remote
+            .write_all(&buffer[..read])
+            .await
+            .map_err(|error| format!("上传 {file_name} 失败：{error}"))?;
+        transferred += read as u64;
+        if transferred == total || transferred.saturating_sub(last_emitted) >= SFTP_PROGRESS_STEP {
+            emit_upload_progress(
+                app,
+                SftpUploadProgress {
+                    connection_id: connection_id.to_string(),
+                    file_name: file_name.to_string(),
+                    file_index,
+                    file_count,
+                    transferred,
+                    total,
+                    overall_transferred: overall_offset + transferred,
+                    overall_total,
+                },
+            );
+            last_emitted = transferred;
+        }
+    }
+    if last_emitted != transferred {
+        emit_upload_progress(
+            app,
+            SftpUploadProgress {
+                connection_id: connection_id.to_string(),
+                file_name: file_name.to_string(),
+                file_index,
+                file_count,
+                transferred,
+                total,
+                overall_transferred: overall_offset + transferred,
+                overall_total,
+            },
+        );
+    }
+    Ok(transferred)
+}
+
+#[tauri::command]
+pub fn sftp_local_file_info(local_paths: Vec<String>) -> Result<Vec<SftpLocalFileInfo>, String> {
+    local_paths
+        .iter()
+        .map(|path| {
+            let (file_name, local_path) = local_file_name(path)?;
+            let size_bytes = std::fs::metadata(&local_path)
+                .map_err(|error| format!("无法读取本地文件大小：{error}"))?
+                .len();
+            if size_bytes > SFTP_MAX_BYTES {
+                return Err(format!("文件 {file_name} 超过 128 MB 上限"));
+            }
+            Ok(SftpLocalFileInfo {
+                path: path.clone(),
+                file_name,
+                size_bytes,
+            })
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn sftp_upload_local(
     app: AppHandle,
@@ -322,27 +449,47 @@ pub async fn sftp_upload_local(
         .iter()
         .map(|path| local_file_name(path))
         .collect::<Result<Vec<_>, _>>()?;
+    let mut sized = Vec::new();
+    let mut overall_total = 0_u64;
+    for (name, local_path) in prepared {
+        let size_bytes = tokio::fs::metadata(&local_path)
+            .await
+            .map_err(|error| format!("无法读取本地文件大小：{error}"))?
+            .len();
+        if size_bytes > SFTP_MAX_BYTES {
+            return Err(format!("文件 {name} 超过 128 MB 上限"));
+        }
+        overall_total += size_bytes;
+        sized.push((name, local_path, size_bytes));
+    }
+    let file_count = sized.len() as u32;
     let (mut handle, session) = open_sftp(&app, &connection_id).await?;
     let result: Result<Vec<SftpTransferResult>, String> = async {
         let mut uploaded = Vec::new();
-        for (name, local_path) in prepared {
+        let mut overall_offset = 0_u64;
+        for (index, (name, local_path, size_bytes)) in sized.into_iter().enumerate() {
             let remote_path = join_remote(&remote_dir, &name);
-            let mut local = tokio::fs::File::open(&local_path)
+            let local = tokio::fs::File::open(&local_path)
                 .await
                 .map_err(|error| format!("无法打开本地文件 {}：{error}", local_path.display()))?;
-            let size_bytes = local
-                .metadata()
-                .await
-                .map_err(|error| format!("无法读取本地文件大小：{error}"))?
-                .len();
-            if size_bytes > SFTP_MAX_BYTES {
-                return Err(format!("文件 {name} 超过 128 MB 上限"));
-            }
             let mut remote = session
                 .create(remote_path.clone())
                 .await
                 .map_err(|error| sftp_error(&format!("无法创建远程文件 {remote_path}"), error))?;
-            if let Err(error) = tokio::io::copy(&mut local, &mut remote).await {
+            if let Err(error) = write_remote_with_progress(
+                &app,
+                &connection_id,
+                &name,
+                (index as u32) + 1,
+                file_count,
+                overall_offset,
+                overall_total,
+                size_bytes,
+                local,
+                &mut remote,
+            )
+            .await
+            {
                 drop(remote);
                 let _ = session.remove_file(&remote_path).await;
                 return Err(sftp_error(&format!("上传 {name} 失败"), error));
@@ -351,6 +498,7 @@ pub async fn sftp_upload_local(
                 .close()
                 .await
                 .map_err(|error| sftp_error(&format!("上传完成后关闭 {name} 失败"), error))?;
+            overall_offset += size_bytes;
             uploaded.push(SftpTransferResult {
                 remote_path,
                 file_name: name,
@@ -388,7 +536,21 @@ pub async fn sftp_upload_bytes(
             .create(remote_path.clone())
             .await
             .map_err(|error| sftp_error(&format!("无法创建远程文件 {remote_path}"), error))?;
-        if let Err(error) = remote.write_all(&data).await {
+        let total = data.len() as u64;
+        if let Err(error) = write_remote_with_progress(
+            &app,
+            &connection_id,
+            &file_name,
+            1,
+            1,
+            0,
+            total,
+            total,
+            std::io::Cursor::new(data),
+            &mut remote,
+        )
+        .await
+        {
             drop(remote);
             let _ = session.remove_file(&remote_path).await;
             return Err(sftp_error(&format!("上传 {file_name} 失败"), error));
@@ -400,7 +562,7 @@ pub async fn sftp_upload_bytes(
         Ok(SftpTransferResult {
             remote_path,
             file_name,
-            size_bytes: data.len() as u64,
+            size_bytes: total,
         })
     }
     .await;

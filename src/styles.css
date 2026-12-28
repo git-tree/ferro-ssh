@@ -10551,6 +10551,74 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+.file-upload-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.file-upload-progress.in-dialog {
+  padding: 10px 0 0;
+}
+
+.file-upload-progress-bar {
+  overflow: hidden;
+  height: 7px;
+  border-radius: 999px;
+  background: #1a2a3a;
+}
+
+.file-upload-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2dd4bf, #67e8f9);
+}
+
+.file-upload-progress small {
+  color: #7f9bb0;
+  font-size: 11px;
+}
+
+.file-upload-confirm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  margin: 10px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.file-upload-confirm-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #d5e4ef;
+  font-size: 12px;
+}
+
+.file-upload-confirm-list small {
+  color: #7f9bb0;
+  white-space: nowrap;
+}
+
+:root[data-theme="light"] .file-upload-progress-bar {
+  background: #d7e6e3;
+}
+
+:root[data-theme="light"] .file-upload-progress small,
+:root[data-theme="light"] .file-upload-confirm-list small {
+  color: #4d6b80;
+}
+
+:root[data-theme="light"] .file-upload-confirm-list li {
+  color: #1d3b4c;
+}
+
 .file-panel-new-folder {
   display: flex;
   flex-shrink: 0;

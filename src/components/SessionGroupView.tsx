@@ -241,9 +241,14 @@ export default function SessionGroupView({
                   <button
                     type="button"
                     className="connection-session-close"
-                    onClick={() => onCloseSession(session.id)}
-                    title="关闭此会话（其他会话保持连接）"
-                    aria-label={`关闭会话 ${index + 1}`}
+                    onClick={(event) => event.stopPropagation()}
+                    onDoubleClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onCloseSession(session.id);
+                    }}
+                    title="双击关闭此会话（其他会话保持连接）"
+                    aria-label={`双击关闭会话 ${index + 1}`}
                   >
                     <X size={11} />
                   </button>
@@ -403,12 +408,14 @@ export default function SessionGroupView({
                   <button
                     type="button"
                     className="session-tile-action danger"
-                    onClick={(event) => {
+                    onClick={(event) => event.stopPropagation()}
+                    onDoubleClick={(event) => {
+                      event.preventDefault();
                       event.stopPropagation();
                       onCloseSession(session.id);
                     }}
-                    title="关闭此会话"
-                    aria-label={`关闭 ${session.name}`}
+                    title="双击关闭此会话"
+                    aria-label={`双击关闭 ${session.name}`}
                   >
                     <X size={14} />
                   </button>

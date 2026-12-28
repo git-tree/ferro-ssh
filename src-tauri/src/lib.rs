@@ -55,6 +55,7 @@ pub fn run() {
             ssh::ssh_disconnect,
             ssh::ssh_host_key_response,
             sftp::sftp_list,
+            sftp::sftp_local_file_info,
             sftp::sftp_upload_local,
             sftp::sftp_upload_bytes,
             sftp::sftp_download_file,

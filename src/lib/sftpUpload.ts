@@ -1,0 +1,23 @@
+import type { SftpUploadProgress } from "../types";
+
+export function formatUploadBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+}
+
+export function uploadProgressPercent(progress: SftpUploadProgress | null): number | null {
+  if (!progress || progress.overallTotal <= 0) return null;
+  return Math.min(100, Math.round((progress.overallTransferred / progress.overallTotal) * 100));
+}
+
+export function uploadProgressLabel(progress: SftpUploadProgress | null): string {
+  if (!progress) return "正在准备上传…";
+  const percent = uploadProgressPercent(progress);
+  const current = `${formatUploadBytes(progress.overallTransferred)} / ${formatUploadBytes(progress.overallTotal)}`;
+  const filePart =
+    progress.fileCount > 1
+      ? `${progress.fileName}（${progress.fileIndex}/${progress.fileCount}）`
+      : progress.fileName;
+  return percent === null ? `${filePart} · ${current}` : `${filePart} · ${current} · ${percent}%`;
+}

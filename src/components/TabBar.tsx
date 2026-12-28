@@ -322,9 +322,14 @@ export default function TabBar({
                 <button
                   type="button"
                   className="tab-close"
-                  onClick={() => onCloseConnection(tab.id)}
-                  aria-label={`关闭${tab.title}`}
-                  title="关闭该窗口的全部终端"
+                  onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    onCloseConnection(tab.id);
+                  }}
+                  aria-label={`双击关闭${tab.title}`}
+                  title="双击关闭该窗口的全部终端"
                 >
                   <X size={14} />
                 </button>
@@ -426,9 +431,14 @@ export default function TabBar({
               <button
                 type="button"
                 className="tab-close"
-                onClick={() => onCloseConnection(tab.id)}
-                aria-label={`关闭 ${tab.name}`}
-                title="关闭会话"
+                onClick={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onCloseConnection(tab.id);
+                }}
+                aria-label={`双击关闭 ${tab.name}`}
+                title="双击关闭会话"
               >
                 <X size={14} />
               </button>

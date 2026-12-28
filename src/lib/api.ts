@@ -15,6 +15,7 @@ import type {
   Folder,
   FolderInput,
   SftpListResult,
+  SftpLocalFileInfo,
   SftpReadFileResult,
   SftpTransferResult,
   ServerStatus,
@@ -78,6 +79,9 @@ export const importAutoBackup = (path: string) =>
 
 export const sftpList = (connectionId: string, path: string | null) =>
   invoke<SftpListResult>("sftp_list", { connectionId, path });
+
+export const sftpLocalFileInfo = (localPaths: string[]) =>
+  invoke<SftpLocalFileInfo[]>("sftp_local_file_info", { localPaths });
 
 export const sftpUploadLocal = (
   connectionId: string,

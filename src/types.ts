@@ -196,6 +196,23 @@ export interface SftpTransferResult {
   sizeBytes: number;
 }
 
+export interface SftpLocalFileInfo {
+  path: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+export interface SftpUploadProgress {
+  connectionId: string;
+  fileName: string;
+  fileIndex: number;
+  fileCount: number;
+  transferred: number;
+  total: number;
+  overallTransferred: number;
+  overallTotal: number;
+}
+
 export interface SftpReadFileResult {
   remotePath: string;
   fileName: string;
