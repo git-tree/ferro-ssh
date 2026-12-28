@@ -1,6 +1,7 @@
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -10,21 +11,26 @@ use russh::{
     keys::PublicKeyOrCertificate,
     Disconnect,
 };
+use russh_sftp::client::fs::File as SftpFile;
 use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::FileAttributes;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::Mutex as AsyncMutex;
+use uuid::Uuid;
 
 use crate::{
     ssh::{authenticate, host_identity, ConnectError},
     state::AppState,
 };
 
-const SFTP_MAX_BYTES: u64 = 128 * 1024 * 1024;
+const SFTP_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const SFTP_EDIT_MAX_BYTES: u64 = 4 * 1024 * 1024;
 const SFTP_UPLOAD_CHUNK: usize = 64 * 1024;
 const SFTP_PROGRESS_STEP: u64 = 256 * 1024;
+const SFTP_REQUEST_TIMEOUT_SECS: u64 = 120;
+const SFTP_MAX_LABEL: &str = "2 GB";
 
 struct SftpClientHandler {
     app: AppHandle,
@@ -217,8 +223,20 @@ async fn open_sftp(
     .await
     .map_err(|_| "SFTP 初始化超时：服务器可能未启用 SFTP 子系统".to_string())?
     .map_err(|error| format!("无法初始化 SFTP：{error}"))?;
-    session.set_timeout(45);
+    session.set_timeout(SFTP_REQUEST_TIMEOUT_SECS);
     Ok((handle, session))
+}
+
+fn upload_limit_error(file_name: &str) -> String {
+    format!("文件 {file_name} 超过 {SFTP_MAX_LABEL} 上限")
+}
+
+fn ensure_upload_size(file_name: &str, size_bytes: u64) -> Result<(), String> {
+    if size_bytes > SFTP_MAX_BYTES {
+        Err(upload_limit_error(file_name))
+    } else {
+        Ok(())
+    }
 }
 
 async fn close_sftp(handle: &mut client::Handle<SftpClientHandler>, session: SftpSession) {
@@ -423,9 +441,7 @@ pub fn sftp_local_file_info(local_paths: Vec<String>) -> Result<Vec<SftpLocalFil
             let size_bytes = std::fs::metadata(&local_path)
                 .map_err(|error| format!("无法读取本地文件大小：{error}"))?
                 .len();
-            if size_bytes > SFTP_MAX_BYTES {
-                return Err(format!("文件 {file_name} 超过 128 MB 上限"));
-            }
+            ensure_upload_size(&file_name, size_bytes)?;
             Ok(SftpLocalFileInfo {
                 path: path.clone(),
                 file_name,
@@ -456,9 +472,7 @@ pub async fn sftp_upload_local(
             .await
             .map_err(|error| format!("无法读取本地文件大小：{error}"))?
             .len();
-        if size_bytes > SFTP_MAX_BYTES {
-            return Err(format!("文件 {name} 超过 128 MB 上限"));
-        }
+        ensure_upload_size(&name, size_bytes)?;
         overall_total += size_bytes;
         sized.push((name, local_path, size_bytes));
     }
@@ -526,9 +540,7 @@ pub async fn sftp_upload_bytes(
     let data = STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| "上传数据编码无效".to_string())?;
-    if data.len() as u64 > SFTP_MAX_BYTES {
-        return Err("文件超过 128 MB 上限".into());
-    }
+    ensure_upload_size(&file_name, data.len() as u64)?;
     let remote_path = join_remote(&remote_dir, &file_name);
     let (mut handle, session) = open_sftp(&app, &connection_id).await?;
     let result: Result<SftpTransferResult, String> = async {
@@ -568,6 +580,188 @@ pub async fn sftp_upload_bytes(
     .await;
     close_sftp(&mut handle, session).await;
     result
+}
+
+struct PendingSftpUpload {
+    handle: client::Handle<SftpClientHandler>,
+    session: SftpSession,
+    remote: SftpFile,
+    remote_path: String,
+    file_name: String,
+    connection_id: String,
+    transferred: u64,
+    total: u64,
+    file_index: u32,
+    file_count: u32,
+    overall_offset: u64,
+    overall_total: u64,
+    last_emitted: u64,
+}
+
+fn upload_jobs() -> &'static AsyncMutex<HashMap<String, PendingSftpUpload>> {
+    static JOBS: OnceLock<AsyncMutex<HashMap<String, PendingSftpUpload>>> = OnceLock::new();
+    JOBS.get_or_init(|| AsyncMutex::new(HashMap::new()))
+}
+
+fn emit_pending_progress(app: &AppHandle, job: &PendingSftpUpload) {
+    emit_upload_progress(
+        app,
+        SftpUploadProgress {
+            connection_id: job.connection_id.clone(),
+            file_name: job.file_name.clone(),
+            file_index: job.file_index,
+            file_count: job.file_count,
+            transferred: job.transferred,
+            total: job.total,
+            overall_transferred: job.overall_offset + job.transferred,
+            overall_total: job.overall_total,
+        },
+    );
+}
+
+async fn abort_pending_upload(job: PendingSftpUpload) {
+    let PendingSftpUpload {
+        mut handle,
+        session,
+        remote,
+        remote_path,
+        ..
+    } = job;
+    drop(remote);
+    let _ = session.remove_file(&remote_path).await;
+    close_sftp(&mut handle, session).await;
+}
+
+#[tauri::command]
+pub async fn sftp_upload_begin(
+    app: AppHandle,
+    connection_id: String,
+    remote_dir: String,
+    file_name: String,
+    size_bytes: u64,
+    file_index: u32,
+    file_count: u32,
+    overall_offset: u64,
+    overall_total: u64,
+) -> Result<String, String> {
+    if !valid_entry_name(&file_name) {
+        return Err("文件名包含不支持的字符".into());
+    }
+    ensure_upload_size(&file_name, size_bytes)?;
+    if overall_total > 0 {
+        ensure_upload_size(&file_name, size_bytes)?;
+    }
+    let remote_path = join_remote(&remote_dir, &file_name);
+    let (handle, session) = open_sftp(&app, &connection_id).await?;
+    let remote = match session.create(remote_path.clone()).await {
+        Ok(file) => file,
+        Err(error) => {
+            let mut handle = handle;
+            close_sftp(&mut handle, session).await;
+            return Err(sftp_error(&format!("无法创建远程文件 {remote_path}"), error));
+        }
+    };
+    let upload_id = Uuid::new_v4().to_string();
+    let job = PendingSftpUpload {
+        handle,
+        session,
+        remote,
+        remote_path,
+        file_name: file_name.clone(),
+        connection_id,
+        transferred: 0,
+        total: size_bytes,
+        file_index: file_index.max(1),
+        file_count: file_count.max(1),
+        overall_offset,
+        overall_total: overall_total.max(size_bytes),
+        last_emitted: 0,
+    };
+    emit_pending_progress(&app, &job);
+    upload_jobs().lock().await.insert(upload_id.clone(), job);
+    Ok(upload_id)
+}
+
+#[tauri::command]
+pub async fn sftp_upload_chunk(
+    app: AppHandle,
+    upload_id: String,
+    data_base64: String,
+) -> Result<u64, String> {
+    let data = STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|_| "上传数据编码无效".to_string())?;
+    let mut jobs = upload_jobs().lock().await;
+    let job = jobs
+        .get_mut(&upload_id)
+        .ok_or_else(|| "上传任务不存在或已经结束".to_string())?;
+    if job.transferred + data.len() as u64 > job.total {
+        return Err(format!("上传 {} 失败：写入数据超过文件大小", job.file_name));
+    }
+    if let Err(error) = job.remote.write_all(&data).await {
+        return Err(sftp_error(&format!("上传 {} 失败", job.file_name), error));
+    }
+    job.transferred += data.len() as u64;
+    if job.transferred == job.total
+        || job.transferred.saturating_sub(job.last_emitted) >= SFTP_PROGRESS_STEP
+    {
+        emit_pending_progress(&app, job);
+        job.last_emitted = job.transferred;
+    }
+    Ok(job.transferred)
+}
+
+#[tauri::command]
+pub async fn sftp_upload_finish(
+    app: AppHandle,
+    upload_id: String,
+) -> Result<SftpTransferResult, String> {
+    let mut job = upload_jobs()
+        .lock()
+        .await
+        .remove(&upload_id)
+        .ok_or_else(|| "上传任务不存在或已经结束".to_string())?;
+    if job.transferred != job.total {
+        let file_name = job.file_name.clone();
+        abort_pending_upload(job).await;
+        return Err(format!("上传 {file_name} 失败：文件没有传完"));
+    }
+    if job.last_emitted != job.transferred {
+        emit_pending_progress(&app, &job);
+    }
+    if let Err(error) = job.remote.flush().await {
+        let file_name = job.file_name.clone();
+        abort_pending_upload(job).await;
+        return Err(sftp_error(&format!("上传完成后写入 {file_name} 失败"), error));
+    }
+    let remote_path = job.remote_path.clone();
+    let file_name = job.file_name.clone();
+    let size_bytes = job.total;
+    let PendingSftpUpload {
+        mut handle,
+        session,
+        remote,
+        ..
+    } = job;
+    let close_file = remote
+        .close()
+        .await
+        .map_err(|error| sftp_error(&format!("上传完成后关闭 {file_name} 失败"), error));
+    close_sftp(&mut handle, session).await;
+    close_file?;
+    Ok(SftpTransferResult {
+        remote_path,
+        file_name,
+        size_bytes,
+    })
+}
+
+#[tauri::command]
+pub async fn sftp_upload_abort(upload_id: String) -> Result<(), String> {
+    if let Some(job) = upload_jobs().lock().await.remove(&upload_id) {
+        abort_pending_upload(job).await;
+    }
+    Ok(())
 }
 
 async fn download_remote_file(

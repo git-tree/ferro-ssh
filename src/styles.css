@@ -10558,8 +10558,9 @@ input:focus-visible {
   padding: 0 8px 8px;
 }
 
-.file-upload-progress.in-dialog {
-  padding: 10px 0 0;
+.file-upload-progress.is-top {
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid rgba(125, 168, 196, 0.16);
 }
 
 .file-upload-progress-bar {
@@ -10604,6 +10605,10 @@ input:focus-visible {
 .file-upload-confirm-list small {
   color: #7f9bb0;
   white-space: nowrap;
+}
+
+:root[data-theme="light"] .file-upload-progress.is-top {
+  border-bottom-color: rgba(70, 110, 130, 0.16);
 }
 
 :root[data-theme="light"] .file-upload-progress-bar {

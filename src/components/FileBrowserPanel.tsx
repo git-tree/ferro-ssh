@@ -33,6 +33,8 @@ import {
 } from "../lib/fileSelection";
 import {
   formatUploadBytes,
+  SFTP_UPLOAD_CHUNK_BYTES,
+  uploadLimitError,
   uploadProgressLabel,
   uploadProgressPercent,
 } from "../lib/sftpUpload";
@@ -138,15 +140,47 @@ async function copyTextToClipboard(value: string): Promise<void> {
   if (!copied) throw new Error("clipboard unavailable");
 }
 
-async function fileToBase64(file: File): Promise<string> {
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
+function bytesToBase64(bytes: Uint8Array): string {
   const chunkSize = 0x8000;
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += chunkSize) {
     binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
   }
   return btoa(binary);
+}
+
+async function uploadDroppedFile(
+  connectionId: string,
+  remoteDir: string,
+  file: File,
+  fileIndex: number,
+  fileCount: number,
+  overallOffset: number,
+  overallTotal: number,
+): Promise<void> {
+  const limitError = uploadLimitError(file.name, file.size);
+  if (limitError) throw new Error(limitError);
+  const uploadId = await api.sftpUploadBegin(
+    connectionId,
+    remoteDir,
+    file.name,
+    file.size,
+    fileIndex,
+    fileCount,
+    overallOffset,
+    overallTotal,
+  );
+  try {
+    for (let offset = 0; offset < file.size; offset += SFTP_UPLOAD_CHUNK_BYTES) {
+      const chunk = file.slice(offset, offset + SFTP_UPLOAD_CHUNK_BYTES);
+      const bytes = new Uint8Array(await chunk.arrayBuffer());
+      await api.sftpUploadChunk(uploadId, bytesToBase64(bytes));
+    }
+    await api.sftpUploadFinish(uploadId);
+  } catch (error) {
+    await api.sftpUploadAbort(uploadId).catch(() => undefined);
+    throw error;
+  }
 }
 
 type PendingUpload =
@@ -206,6 +240,7 @@ export default function FileBrowserPanel({
   const [editingEntry, setEditingEntry] = useState<SftpEntry | null>(null);
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null);
   const [uploadProgress, setUploadProgress] = useState<SftpUploadProgress | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const currentPathRef = useRef<string | null>(requestedPath);
   const lastRequestRef = useRef<string | null | undefined>(undefined);
@@ -332,7 +367,10 @@ export default function FileBrowserPanel({
   }, [connectionId]);
 
   const pickAndUpload = async () => {
-    if (!data || busy || pendingUpload) return;
+    if (!data || busy || pendingUpload || uploading) {
+      if (uploading) onNotify("已有文件正在上传，请稍后再传", "info");
+      return;
+    }
     try {
       const selection = await openDialog({
         multiple: true,
@@ -362,16 +400,23 @@ export default function FileBrowserPanel({
     setDragOver(false);
     setDropTargetFolderPath(null);
     const targetPath = targetPathOverride ?? data?.path;
-    if (!data || !targetPath || busy || pendingUpload) return;
+    if (!data || !targetPath || pendingUpload) return;
+    if (uploading) {
+      onNotify("已有文件正在上传，请稍后再传", "info");
+      return;
+    }
     const files = Array.from(event.dataTransfer.files ?? []);
     if (files.length === 0) return;
+    const oversized = files.find((file) => uploadLimitError(file.name, file.size));
+    if (oversized) {
+      onNotify(uploadLimitError(oversized.name, oversized.size) ?? "文件超过上限", "error");
+      return;
+    }
     setPendingUpload({ kind: "drop", remoteDir: targetPath, files });
   };
 
-  const confirmUpload = async () => {
-    const pending = pendingUpload;
-    if (!pending) return;
-    setBusy("upload");
+  const runUpload = async (pending: PendingUpload) => {
+    setUploading(true);
     setUploadProgress(null);
     try {
       if (pending.kind === "local") {
@@ -382,13 +427,22 @@ export default function FileBrowserPanel({
         );
         onNotify(`已上传 ${uploaded.length} 个文件到 ${pending.remoteDir}`, "success");
       } else {
-        for (const file of pending.files) {
-          const encoded = await fileToBase64(file);
-          await api.sftpUploadBytes(connectionId, pending.remoteDir, file.name, encoded);
+        const overallTotal = pending.files.reduce((sum, file) => sum + file.size, 0);
+        let overallOffset = 0;
+        for (const [index, file] of pending.files.entries()) {
+          await uploadDroppedFile(
+            connectionId,
+            pending.remoteDir,
+            file,
+            index + 1,
+            pending.files.length,
+            overallOffset,
+            overallTotal,
+          );
+          overallOffset += file.size;
         }
         onNotify(`已上传 ${pending.files.length} 个文件到 ${pending.remoteDir}`, "success");
       }
-      setPendingUpload(null);
       await refresh();
     } catch (uploadError) {
       onNotify(
@@ -396,9 +450,16 @@ export default function FileBrowserPanel({
         "error",
       );
     } finally {
-      setBusy(null);
+      setUploading(false);
       setUploadProgress(null);
     }
+  };
+
+  const confirmUpload = async () => {
+    const pending = pendingUpload;
+    if (!pending || uploading) return;
+    setPendingUpload(null);
+    void runUpload(pending);
   };
 
   const dialogTitle = !fileDialog
@@ -702,6 +763,15 @@ export default function FileBrowserPanel({
         </div>
       </div>
 
+      {uploading && (
+        <div className="file-upload-progress is-top" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgressPercent(uploadProgress) ?? undefined}>
+          <div className="file-upload-progress-bar">
+            <span style={{ width: `${uploadProgressPercent(uploadProgress) ?? 8}%` }} />
+          </div>
+          <small>{uploadProgressLabel(uploadProgress)}</small>
+        </div>
+      )}
+
       <div
         className={`file-follow-banner ${
           followTerminal ? (realtimeFollow ? "mode-realtime" : "mode-compat") : "mode-off"
@@ -783,10 +853,10 @@ export default function FileBrowserPanel({
           type="button"
           className="file-panel-action primary"
           onClick={() => void pickAndUpload()}
-          disabled={!data || busy !== null}
+          disabled={!data || busy !== null || uploading}
           title="选择本地文件上传到当前目录"
         >
-          {busy === "upload" ? <LoaderCircle size={13} className="spin" /> : <Upload size={13} />}
+          {uploading ? <LoaderCircle size={13} className="spin" /> : <Upload size={13} />}
           上传文件
         </button>
         <button
@@ -801,15 +871,6 @@ export default function FileBrowserPanel({
         </button>
         <span className="file-panel-drop-hint">或拖文件到这里</span>
       </div>
-
-      {busy === "upload" && (
-        <div className="file-upload-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgressPercent(uploadProgress) ?? undefined}>
-          <div className="file-upload-progress-bar">
-            <span style={{ width: `${uploadProgressPercent(uploadProgress) ?? 12}%` }} />
-          </div>
-          <small>{uploadProgressLabel(uploadProgress)}</small>
-        </div>
-      )}
 
       {newFolderOpen && (
         <div className="file-panel-new-folder">
@@ -1376,22 +1437,8 @@ export default function FileBrowserPanel({
               </ul>
             </>
           }
-          extra={
-            busy === "upload" ? (
-              <div className="file-upload-progress in-dialog" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgressPercent(uploadProgress) ?? undefined}>
-                <div className="file-upload-progress-bar">
-                  <span style={{ width: `${uploadProgressPercent(uploadProgress) ?? 12}%` }} />
-                </div>
-                <small>{uploadProgressLabel(uploadProgress)}</small>
-              </div>
-            ) : null
-          }
           confirmLabel="开始上传"
-          busyLabel="正在上传…"
-          onCancel={() => {
-            if (busy === "upload") return;
-            setPendingUpload(null);
-          }}
+          onCancel={() => setPendingUpload(null)}
           onConfirm={confirmUpload}
         />
       )}

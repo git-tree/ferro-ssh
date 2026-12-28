@@ -102,6 +102,36 @@ export const sftpUploadBytes = (
     dataBase64,
   });
 
+export const sftpUploadBegin = (
+  connectionId: string,
+  remoteDir: string,
+  fileName: string,
+  sizeBytes: number,
+  fileIndex: number,
+  fileCount: number,
+  overallOffset: number,
+  overallTotal: number,
+) =>
+  invoke<string>("sftp_upload_begin", {
+    connectionId,
+    remoteDir,
+    fileName,
+    sizeBytes,
+    fileIndex,
+    fileCount,
+    overallOffset,
+    overallTotal,
+  });
+
+export const sftpUploadChunk = (uploadId: string, dataBase64: string) =>
+  invoke<number>("sftp_upload_chunk", { uploadId, dataBase64 });
+
+export const sftpUploadFinish = (uploadId: string) =>
+  invoke<SftpTransferResult>("sftp_upload_finish", { uploadId });
+
+export const sftpUploadAbort = (uploadId: string) =>
+  invoke<void>("sftp_upload_abort", { uploadId });
+
 export const sftpDownloadFile = (
   connectionId: string,
   remotePath: string,
