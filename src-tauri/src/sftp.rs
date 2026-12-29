@@ -25,12 +25,10 @@ use crate::{
     state::AppState,
 };
 
-const SFTP_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const SFTP_EDIT_MAX_BYTES: u64 = 32 * 1024 * 1024;
 const SFTP_UPLOAD_CHUNK: usize = 64 * 1024;
 const SFTP_PROGRESS_STEP: u64 = 256 * 1024;
 const SFTP_REQUEST_TIMEOUT_SECS: u64 = 120;
-const SFTP_MAX_LABEL: &str = "2 GB";
 
 struct SftpClientHandler {
     app: AppHandle,
@@ -225,18 +223,6 @@ async fn open_sftp(
     .map_err(|error| format!("无法初始化 SFTP：{error}"))?;
     session.set_timeout(SFTP_REQUEST_TIMEOUT_SECS);
     Ok((handle, session))
-}
-
-fn upload_limit_error(file_name: &str) -> String {
-    format!("文件 {file_name} 超过 {SFTP_MAX_LABEL} 上限")
-}
-
-fn ensure_upload_size(file_name: &str, size_bytes: u64) -> Result<(), String> {
-    if size_bytes > SFTP_MAX_BYTES {
-        Err(upload_limit_error(file_name))
-    } else {
-        Ok(())
-    }
 }
 
 async fn close_sftp(handle: &mut client::Handle<SftpClientHandler>, session: SftpSession) {
@@ -441,7 +427,6 @@ pub fn sftp_local_file_info(local_paths: Vec<String>) -> Result<Vec<SftpLocalFil
             let size_bytes = std::fs::metadata(&local_path)
                 .map_err(|error| format!("无法读取本地文件大小：{error}"))?
                 .len();
-            ensure_upload_size(&file_name, size_bytes)?;
             Ok(SftpLocalFileInfo {
                 path: path.clone(),
                 file_name,
@@ -472,7 +457,6 @@ pub async fn sftp_upload_local(
             .await
             .map_err(|error| format!("无法读取本地文件大小：{error}"))?
             .len();
-        ensure_upload_size(&name, size_bytes)?;
         overall_total += size_bytes;
         sized.push((name, local_path, size_bytes));
     }
@@ -540,7 +524,6 @@ pub async fn sftp_upload_bytes(
     let data = STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| "上传数据编码无效".to_string())?;
-    ensure_upload_size(&file_name, data.len() as u64)?;
     let remote_path = join_remote(&remote_dir, &file_name);
     let (mut handle, session) = open_sftp(&app, &connection_id).await?;
     let result: Result<SftpTransferResult, String> = async {
@@ -646,10 +629,6 @@ pub async fn sftp_upload_begin(
 ) -> Result<String, String> {
     if !valid_entry_name(&file_name) {
         return Err("文件名包含不支持的字符".into());
-    }
-    ensure_upload_size(&file_name, size_bytes)?;
-    if overall_total > 0 {
-        ensure_upload_size(&file_name, size_bytes)?;
     }
     let remote_path = join_remote(&remote_dir, &file_name);
     let (handle, session) = open_sftp(&app, &connection_id).await?;

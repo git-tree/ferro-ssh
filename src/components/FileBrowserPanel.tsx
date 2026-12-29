@@ -34,7 +34,6 @@ import {
 import {
   formatUploadBytes,
   SFTP_UPLOAD_CHUNK_BYTES,
-  uploadLimitError,
   uploadProgressLabel,
   uploadProgressPercent,
 } from "../lib/sftpUpload";
@@ -159,8 +158,6 @@ async function uploadDroppedFile(
   overallOffset: number,
   overallTotal: number,
 ): Promise<void> {
-  const limitError = uploadLimitError(file.name, file.size);
-  if (limitError) throw new Error(limitError);
   const uploadId = await api.sftpUploadBegin(
     connectionId,
     remoteDir,
@@ -416,11 +413,6 @@ export default function FileBrowserPanel({
     }
     const files = Array.from(event.dataTransfer.files ?? []);
     if (files.length === 0) return;
-    const oversized = files.find((file) => uploadLimitError(file.name, file.size));
-    if (oversized) {
-      onNotify(uploadLimitError(oversized.name, oversized.size) ?? "文件超过上限", "error");
-      return;
-    }
     setPendingUpload({ kind: "drop", remoteDir: targetPath, files });
   };
 

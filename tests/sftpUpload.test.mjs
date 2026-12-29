@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import {
   formatUploadBytes,
-  uploadLimitError,
   uploadProgressLabel,
   uploadProgressPercent,
 } from "../src/lib/sftpUpload.ts";
@@ -10,8 +9,7 @@ assert.equal(formatUploadBytes(512), "512 B");
 assert.equal(formatUploadBytes(2048), "2.0 KB");
 assert.equal(formatUploadBytes(2 * 1024 * 1024), "2.00 MB");
 assert.equal(formatUploadBytes(2 * 1024 * 1024 * 1024), "2.00 GB");
-assert.equal(uploadLimitError("ok.bin", 129 * 1024 * 1024), null);
-assert.equal(uploadLimitError("huge.bin", 2 * 1024 * 1024 * 1024 + 1), "文件 huge.bin 超过 2 GB 上限");
+assert.equal(formatUploadBytes(3 * 1024 * 1024 * 1024), "3.00 GB");
 
 assert.equal(uploadProgressPercent(null), null);
 assert.equal(

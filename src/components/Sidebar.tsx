@@ -648,7 +648,7 @@ export default function Sidebar({
         </div>
         <div className="sidebar-version">
           <span className="version-dot" />
-          Ferro SSH <span>v0.9.17</span>
+          Ferro SSH <span>v0.9.18</span>
         </div>
       </div>
       {connectionMenu && (
