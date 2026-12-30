@@ -6,7 +6,7 @@ export const AI_PANEL_WIDTH_STORAGE_KEY = "ferro.aiPanelWidth.v1";
 export const STATUS_PANEL_WIDTH_STORAGE_KEY = "ferro.statusPanelWidth.v1";
 export const QUICK_COMMANDS_WIDTH_STORAGE_KEY = "ferro.quickCommandsWidth.v1";
 export const EDITOR_HEIGHT_STORAGE_KEY = "ferro.editorHeight.v1";
-export const EDITOR_PREVIEW_WIDTH_STORAGE_KEY = "ferro.editorPreviewWidth.v1";
+export const EDITOR_PREVIEW_WIDTH_STORAGE_KEY = "ferro.editorPreviewWidth.v2";
 
 export const SIDEBAR_MIN_WIDTH = 240;
 export const SIDEBAR_DEFAULT_MAX_WIDTH = 540;
@@ -23,9 +23,9 @@ export const MIN_TERMINAL_WIDTH = 320;
 export const EDITOR_MIN_HEIGHT = 220;
 export const MIN_TERMINAL_HEIGHT = 140;
 export const EDITOR_DEFAULT_RATIO = 0.46;
-export const EDITOR_PREVIEW_MIN_WIDTH = 160;
-export const EDITOR_PREVIEW_DEFAULT_WIDTH = 260;
-export const EDITOR_PREVIEW_MAX_WIDTH = 480;
+export const EDITOR_PREVIEW_MIN_WIDTH = 72;
+export const EDITOR_PREVIEW_DEFAULT_WIDTH = 120;
+export const EDITOR_PREVIEW_MAX_WIDTH = 280;
 export const EDITOR_MAIN_MIN_WIDTH = 280;
 
 export function clampSidebarWidth(value: number, viewportWidth: number): number {

@@ -8,6 +8,7 @@ import {
   hasUtf8Bom,
   looksBinary,
   normalizeToLf,
+  takeCompleteUtf8,
 } from "../src/lib/textFileFormat.ts";
 
 assert.equal(detectLineEnding("a\nb\n"), "lf");
@@ -40,5 +41,16 @@ assert.deepEqual(
 
 assert.equal(looksBinary(Uint8Array.from([0x00, 0x01, 0x02])), true);
 assert.equal(looksBinary(new TextEncoder().encode("plain text\n")), false);
+
+const partialHan = Uint8Array.from([0xe4, 0xb8]);
+const split = takeCompleteUtf8(partialHan, false);
+assert.equal(split.complete.length, 0);
+assert.equal(split.rest.length, 2);
+const flushed = takeCompleteUtf8(partialHan, true);
+assert.equal(flushed.complete.length, 2);
+const completeHan = Uint8Array.from([0xe4, 0xb8, 0xad, 0x61]);
+const kept = takeCompleteUtf8(completeHan, false);
+assert.equal(kept.complete.length, 4);
+assert.equal(kept.rest.length, 0);
 
 console.log("textFileFormat tests passed");

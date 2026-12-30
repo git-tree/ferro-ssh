@@ -14106,75 +14106,20 @@ body.is-resizing-pane-row * {
 
 .remote-editor-minimap {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 260px;
-  width: 260px;
-  min-width: 160px;
+  flex: 0 0 120px;
+  width: 120px;
+  min-width: 72px;
   overflow: hidden;
   border-left: 1px solid #1d3042;
   background: #0a141d;
-}
-
-.remote-editor-minimap-label {
-  flex: 0 0 auto;
-  padding: 6px 8px 4px;
-  color: #6f8aa1;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-}
-
-.remote-editor-minimap-scroll {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   cursor: pointer;
+  touch-action: none;
 }
 
 .remote-editor-minimap-canvas {
-  position: relative;
-  min-width: 100%;
-}
-
-.remote-editor-minimap-viewport {
-  position: absolute;
-  right: 0;
-  left: 0;
-  z-index: 1;
-  pointer-events: none;
-  border-top: 1px solid rgba(94, 234, 212, 0.28);
-  border-bottom: 1px solid rgba(94, 234, 212, 0.28);
-  background: rgba(94, 234, 212, 0.08);
-}
-
-.remote-editor-minimap-line {
-  position: absolute;
-  right: 0;
-  left: 0;
-  display: flex;
-  gap: 6px;
-  height: 14px;
-  padding: 0 8px 0 6px;
-  overflow: hidden;
-  color: #c5d7e6;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 14px;
-  white-space: pre;
-}
-
-.remote-editor-minimap-no {
-  flex: 0 0 28px;
-  color: #5d7890;
-  text-align: right;
-  user-select: none;
-}
-
-.remote-editor-minimap-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .remote-editor-head-actions .btn.is-active {
@@ -14264,20 +14209,6 @@ body.is-resizing-pane-row * {
 :root[data-theme="light"] .remote-editor-minimap {
   border-left-color: #dce7f0;
   background: #eef5fa;
-}
-
-:root[data-theme="light"] .remote-editor-minimap-label,
-:root[data-theme="light"] .remote-editor-minimap-no {
-  color: #5b778e;
-}
-
-:root[data-theme="light"] .remote-editor-minimap-line {
-  color: #23445c;
-}
-
-:root[data-theme="light"] .remote-editor-minimap-viewport {
-  border-color: rgba(14, 116, 144, 0.28);
-  background: rgba(14, 116, 144, 0.08);
 }
 
 :root[data-theme="light"] .remote-editor-head-actions .btn.is-active {

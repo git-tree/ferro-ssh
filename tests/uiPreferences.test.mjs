@@ -75,7 +75,7 @@ assert.equal(clampRemoteEditorHeight(9999, 300), EDITOR_MIN_HEIGHT);
 assert.equal(clampEditorPreviewWidth(50, 900), EDITOR_PREVIEW_MIN_WIDTH);
 assert.equal(clampEditorPreviewWidth(EDITOR_PREVIEW_DEFAULT_WIDTH, 900), EDITOR_PREVIEW_DEFAULT_WIDTH);
 assert.equal(clampEditorPreviewWidth(9999, 1200), EDITOR_PREVIEW_MAX_WIDTH);
-assert.equal(clampEditorPreviewWidth(9999, 400), 160);
+assert.equal(clampEditorPreviewWidth(9999, 400), 120);
 
 assert.deepEqual(normalizeBackgroundOptions(null), APP_BACKGROUND_DEFAULTS);
 assert.deepEqual(normalizeBackgroundOptions({ opacity: 999, blur: -4, dim: 200, fit: "contain" }), {

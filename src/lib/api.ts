@@ -16,6 +16,7 @@ import type {
   FolderInput,
   SftpListResult,
   SftpLocalFileInfo,
+  SftpReadFileRangeResult,
   SftpReadFileResult,
   SftpTransferResult,
   ServerStatus,
@@ -156,6 +157,19 @@ export const sftpDownloadDir = (
 
 export const sftpReadFile = (connectionId: string, remotePath: string) =>
   invoke<SftpReadFileResult>("sftp_read_file", { connectionId, remotePath });
+
+export const sftpReadFileRange = (
+  connectionId: string,
+  remotePath: string,
+  offset: number,
+  length: number,
+) =>
+  invoke<SftpReadFileRangeResult>("sftp_read_file_range", {
+    connectionId,
+    remotePath,
+    offset,
+    length,
+  });
 
 export const sftpWriteFile = (
   connectionId: string,

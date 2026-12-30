@@ -16,7 +16,7 @@ use russh_sftp::client::SftpSession;
 use russh_sftp::protocol::FileAttributes;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::sync::Mutex as AsyncMutex;
 use uuid::Uuid;
 
@@ -25,7 +25,7 @@ use crate::{
     state::AppState,
 };
 
-const SFTP_EDIT_MAX_BYTES: u64 = 32 * 1024 * 1024;
+const SFTP_EDIT_CHUNK_MAX: u64 = 1024 * 1024;
 const SFTP_UPLOAD_CHUNK: usize = 64 * 1024;
 const SFTP_PROGRESS_STEP: u64 = 256 * 1024;
 const SFTP_REQUEST_TIMEOUT_SECS: u64 = 120;
@@ -120,6 +120,17 @@ pub struct SftpReadFileResult {
     pub file_name: String,
     pub size_bytes: u64,
     pub data_base64: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SftpReadFileRangeResult {
+    pub remote_path: String,
+    pub file_name: String,
+    pub size_bytes: u64,
+    pub offset: u64,
+    pub data_base64: String,
+    pub eof: bool,
 }
 
 fn join_remote(directory: &str, name: &str) -> String {
@@ -931,27 +942,84 @@ pub async fn sftp_read_file(
         if metadata.is_dir() || metadata.file_type().is_dir() {
             return Err("不能打开文件夹进行编辑".into());
         }
-        let declared_size = metadata.size.unwrap_or(0);
-        if declared_size > SFTP_EDIT_MAX_BYTES {
-            return Err(format!(
-                "文件超过 32 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
-                declared_size
-            ));
-        }
         let data = session
             .read(remote_path.clone())
             .await
             .map_err(|error| sftp_error(&format!("读取远程文件 {remote_path} 失败"), error))?;
-        if data.len() as u64 > SFTP_EDIT_MAX_BYTES {
-            return Err(format!(
-                "文件超过 32 MB 编辑上限（当前 {} 字节），请下载后用本地编辑器打开",
-                data.len()
-            ));
-        }
         Ok(SftpReadFileResult {
             file_name: remote_file_name(&remote_path),
             size_bytes: data.len() as u64,
             data_base64: STANDARD.encode(&data),
+            remote_path,
+        })
+    }
+    .await;
+    close_sftp(&mut handle, session).await;
+    result
+}
+
+#[tauri::command]
+pub async fn sftp_read_file_range(
+    app: AppHandle,
+    connection_id: String,
+    remote_path: String,
+    offset: u64,
+    length: u64,
+) -> Result<SftpReadFileRangeResult, String> {
+    let remote_path = validate_remote_file_path(&remote_path)?;
+    if length == 0 || length > SFTP_EDIT_CHUNK_MAX {
+        return Err("分段读取长度无效".into());
+    }
+    let (mut handle, session) = open_sftp(&app, &connection_id).await?;
+    let result: Result<SftpReadFileRangeResult, String> = async {
+        let metadata = session
+            .metadata(remote_path.clone())
+            .await
+            .map_err(|error| sftp_error(&format!("无法读取远程文件 {remote_path}"), error))?;
+        if metadata.is_dir() || metadata.file_type().is_dir() {
+            return Err("不能打开文件夹进行编辑".into());
+        }
+        let size_bytes = metadata.size.unwrap_or(0);
+        if offset >= size_bytes {
+            return Ok(SftpReadFileRangeResult {
+                file_name: remote_file_name(&remote_path),
+                size_bytes,
+                offset,
+                data_base64: String::new(),
+                eof: true,
+                remote_path,
+            });
+        }
+        let mut remote = session
+            .open(remote_path.clone())
+            .await
+            .map_err(|error| sftp_error(&format!("无法打开远程文件 {remote_path}"), error))?;
+        remote
+            .seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(|error| sftp_error(&format!("无法定位远程文件 {remote_path}"), error))?;
+        let want = length.min(size_bytes.saturating_sub(offset)) as usize;
+        let mut data = vec![0_u8; want];
+        let mut read = 0;
+        while read < want {
+            let n = remote
+                .read(&mut data[read..])
+                .await
+                .map_err(|error| sftp_error(&format!("读取远程文件 {remote_path} 失败"), error))?;
+            if n == 0 {
+                break;
+            }
+            read += n;
+        }
+        data.truncate(read);
+        let _ = remote.close().await;
+        let next = offset + read as u64;
+        Ok(SftpReadFileRangeResult {
+            file_name: remote_file_name(&remote_path),
+            size_bytes,
+            offset,
+            data_base64: STANDARD.encode(&data),
+            eof: next >= size_bytes,
             remote_path,
         })
     }
@@ -971,9 +1039,6 @@ pub async fn sftp_write_file(
     let data = STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| "保存数据编码无效".to_string())?;
-    if data.len() as u64 > SFTP_EDIT_MAX_BYTES {
-        return Err("保存内容超过 32 MB 编辑上限".into());
-    }
     let (mut handle, session) = open_sftp(&app, &connection_id).await?;
     let result: Result<SftpTransferResult, String> = async {
         let metadata = session

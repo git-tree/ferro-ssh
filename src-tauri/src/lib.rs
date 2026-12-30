@@ -65,6 +65,7 @@ pub fn run() {
             sftp::sftp_download_file,
             sftp::sftp_download_dir,
             sftp::sftp_read_file,
+            sftp::sftp_read_file_range,
             sftp::sftp_write_file,
             sftp::sftp_create_dir,
             sftp::sftp_create_file,

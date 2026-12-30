@@ -99,6 +99,40 @@ export function lineEndingLabel(value: LineEnding | SaveLineEnding): string {
   return "无换行";
 }
 
+export function takeCompleteUtf8(
+  bytes: Uint8Array,
+  flush: boolean,
+): { complete: Uint8Array; rest: Uint8Array } {
+  if (flush || bytes.length === 0) {
+    return { complete: bytes, rest: new Uint8Array() };
+  }
+  let end = bytes.length;
+  let trail = 0;
+  while (trail < 3 && end > 0 && (bytes[end - 1] & 0b1100_0000) === 0b1000_0000) {
+    end -= 1;
+    trail += 1;
+  }
+  if (end === 0) {
+    return { complete: new Uint8Array(), rest: bytes };
+  }
+  const lead = bytes[end - 1];
+  const needed =
+    lead < 0x80 ? 1 : lead >= 0xf0 ? 4 : lead >= 0xe0 ? 3 : lead >= 0xc0 ? 2 : 1;
+  if (needed > 1 && bytes.length - (end - 1) < needed) {
+    return { complete: bytes.subarray(0, end - 1), rest: bytes.subarray(end - 1) };
+  }
+  return { complete: bytes, rest: new Uint8Array() };
+}
+
+export function concatBytes(left: Uint8Array, right: Uint8Array): Uint8Array {
+  if (left.length === 0) return right;
+  if (right.length === 0) return left;
+  const next = new Uint8Array(left.length + right.length);
+  next.set(left, 0);
+  next.set(right, left.length);
+  return next;
+}
+
 export function decodeTextFile(bytes: Uint8Array): DecodedTextFile {
   if (looksBinary(bytes)) {
     throw new Error("这看起来是二进制文件，无法在编辑器中打开。请下载后用本地程序查看。");

@@ -220,6 +220,15 @@ export interface SftpReadFileResult {
   dataBase64: string;
 }
 
+export interface SftpReadFileRangeResult {
+  remotePath: string;
+  fileName: string;
+  sizeBytes: number;
+  offset: number;
+  dataBase64: string;
+  eof: boolean;
+}
+
 export interface AiSettingsView {
   baseUrl: string;
   model: string;

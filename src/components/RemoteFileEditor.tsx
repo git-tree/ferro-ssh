@@ -11,12 +11,16 @@ import * as api from "../lib/api";
 import {
   base64ToBytes,
   bytesToBase64,
+  concatBytes,
   countLines,
-  decodeTextFile,
   defaultSaveLineEnding,
+  detectLineEnding,
   encodeTextFile,
+  hasUtf8Bom,
   lineEndingLabel,
+  looksBinary,
   normalizeToLf,
+  takeCompleteUtf8,
   type LineEnding,
   type SaveLineEnding,
 } from "../lib/textFileFormat";
@@ -93,6 +97,18 @@ const EDITOR_BASIC_SETUP = {
   searchKeymap: true,
 } as const;
 
+const EDIT_CHUNK_BYTES = 256 * 1024;
+
+interface ChunkLoadState {
+  offset: number;
+  size: number;
+  eof: boolean;
+  leftover: Uint8Array;
+  pendingCr: boolean;
+  started: boolean;
+  loadingMore: boolean;
+}
+
 function readMinimapOpen(): boolean {
   try {
     return localStorage.getItem(MINIMAP_STORAGE_KEY) !== "false";
@@ -137,10 +153,25 @@ export default function RemoteFileEditor({
     scrollHeight: 1,
     clientHeight: 1,
   });
+  const [loadedBytes, setLoadedBytes] = useState(0);
+  const [fileBytes, setFileBytes] = useState(0);
+  const [fullyLoaded, setFullyLoaded] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const editorRef = useRef<ReactCodeMirrorRef | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
   const editorBodyRef = useRef<HTMLDivElement | null>(null);
   const saveRef = useRef<() => Promise<void>>(async () => undefined);
+  const loadMoreRef = useRef<() => Promise<void>>(async () => undefined);
+  const contentRef = useRef("");
+  const chunkRef = useRef<ChunkLoadState>({
+    offset: 0,
+    size: 0,
+    eof: false,
+    leftover: new Uint8Array(),
+    pendingCr: false,
+    started: false,
+    loadingMore: false,
+  });
 
   const dirty =
     content !== originalContent ||
@@ -155,9 +186,12 @@ export default function RemoteFileEditor({
       "UTF-8",
       `当前保存为 ${lineEndingLabel(saveEnding)}`,
     ];
+    if (!fullyLoaded && fileBytes > 0) {
+      parts.push(`已加载 ${Math.min(loadedBytes, fileBytes)} / ${fileBytes} 字节`);
+    }
     if (dirty) parts.push("未保存");
     return parts.join(" · ");
-  }, [dirty, lineCount, saveEnding]);
+  }, [dirty, fileBytes, fullyLoaded, lineCount, loadedBytes, saveEnding]);
 
   const extensions = useMemo<Extension[]>(() => {
     const next: Extension[] = [
@@ -178,21 +212,130 @@ export default function RemoteFileEditor({
     return next;
   }, [languageSupport]);
 
+  const decodeChunk = (bytes: Uint8Array, eof: boolean) => {
+    const state = chunkRef.current;
+    let input = concatBytes(state.leftover, bytes);
+    if (!state.started) {
+      if (looksBinary(input)) {
+        throw new Error("这看起来是二进制文件，无法在编辑器中打开。请下载后用本地程序查看。");
+      }
+      if (hasUtf8Bom(input)) {
+        setHadBom(true);
+        input = input.subarray(3);
+      }
+      state.started = true;
+    }
+    const split = takeCompleteUtf8(input, eof);
+    state.leftover = split.rest;
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(split.complete);
+    } catch {
+      throw new Error("文件不是 UTF-8 文本，无法直接编辑。请下载后用本地编辑器打开。");
+    }
+    if (state.pendingCr) {
+      text = `\r${text}`;
+      state.pendingCr = false;
+    }
+    if (!eof && text.endsWith("\r")) {
+      state.pendingCr = true;
+      text = text.slice(0, -1);
+    }
+    return { raw: text, normalized: normalizeToLf(text) };
+  };
+
+  const appendLoadedText = (piece: string, replace: boolean) => {
+    if (replace) {
+      contentRef.current = piece;
+      setOriginalContent(piece);
+      setContent(piece);
+      return;
+    }
+    if (!piece) return;
+    const view = editorViewRef.current;
+    const scrollTop = view?.scrollDOM.scrollTop ?? 0;
+    contentRef.current += piece;
+    setOriginalContent((current) => current + piece);
+    setContent((current) => current + piece);
+    requestAnimationFrame(() => {
+      if (editorViewRef.current) editorViewRef.current.scrollDOM.scrollTop = scrollTop;
+    });
+  };
+
+  const loadMore = async (replace = false) => {
+    const state = chunkRef.current;
+    if (state.eof && !replace) return;
+    if (state.loadingMore) {
+      while (chunkRef.current.loadingMore) {
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+      return;
+    }
+    state.loadingMore = true;
+    setLoadingMore(true);
+    try {
+      const result = await api.sftpReadFileRange(
+        connectionId,
+        entry.path,
+        replace ? 0 : state.offset,
+        EDIT_CHUNK_BYTES,
+      );
+      const bytes = base64ToBytes(result.dataBase64);
+      if (replace) {
+        state.offset = 0;
+        state.leftover = new Uint8Array();
+        state.pendingCr = false;
+        state.started = false;
+        state.eof = false;
+      }
+      const decoded = decodeChunk(bytes, result.eof);
+      const piece = decoded.normalized;
+      state.offset = result.offset + bytes.length;
+      state.size = result.sizeBytes;
+      state.eof = result.eof;
+      setFileBytes(result.sizeBytes);
+      setLoadedBytes(state.offset);
+      setFullyLoaded(result.eof);
+      if (replace) {
+        const ending = detectLineEnding(decoded.raw);
+        setOriginalEnding(ending);
+        setSaveEnding(defaultSaveLineEnding(ending));
+      } else if (decoded.raw) {
+        setOriginalEnding((current) => {
+          const next = detectLineEnding(decoded.raw);
+          if (current === "none") return next;
+          if (next === "none" || next === current) return current;
+          return "mixed";
+        });
+      }
+      appendLoadedText(piece, replace);
+    } finally {
+      state.loadingMore = false;
+      setLoadingMore(false);
+    }
+  };
+  loadMoreRef.current = () =>
+    loadMore(false).catch((loadError) => {
+      onNotify(`继续读取失败：${api.errorMessage(loadError)}`, "error");
+    });
+
+  const loadRemaining = async () => {
+    while (!chunkRef.current.eof) {
+      await loadMore(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       setLoading(true);
       setError(null);
+      setFullyLoaded(false);
+      setLoadedBytes(0);
+      setFileBytes(0);
       try {
-        const result = await api.sftpReadFile(connectionId, entry.path);
+        await loadMore(true);
         if (cancelled) return;
-        const decoded = decodeTextFile(base64ToBytes(result.dataBase64));
-        const normalized = normalizeToLf(decoded.text);
-        setOriginalEnding(decoded.lineEnding);
-        setHadBom(decoded.hadBom);
-        setSaveEnding(defaultSaveLineEnding(decoded.lineEnding));
-        setOriginalContent(normalized);
-        setContent(normalized);
       } catch (loadError) {
         if (!cancelled) setError(api.errorMessage(loadError));
       } finally {
@@ -203,7 +346,18 @@ export default function RemoteFileEditor({
     return () => {
       cancelled = true;
     };
+    // The first paint only needs the opening chunk.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionId, entry.path]);
+
+  useEffect(() => {
+    if (loading || error || fullyLoaded) return;
+    const view = editorViewRef.current;
+    if (!view) return;
+    if (view.scrollDOM.scrollHeight <= view.scrollDOM.clientHeight + 8) {
+      void loadMoreRef.current();
+    }
+  }, [loading, error, fullyLoaded, content, loadedBytes]);
 
   useEffect(() => {
     let cancelled = false;
@@ -239,10 +393,18 @@ export default function RemoteFileEditor({
         ? current
         : next,
     );
+    if (
+      !chunkRef.current.eof &&
+      next.scrollTop + next.clientHeight >= next.scrollHeight - next.clientHeight * 1.5
+    ) {
+      void loadMoreRef.current();
+    }
   }, []);
 
   const handleEditorChange = useCallback((value: string) => {
-    setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
+    const next = value.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    contentRef.current = next;
+    setContent(next);
   }, []);
 
   const handleEditorUpdate = useCallback(
@@ -288,7 +450,8 @@ export default function RemoteFileEditor({
     if (!view) return;
     const scroller = view.scrollDOM;
     const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    scroller.scrollTop = ratio * maxScroll;
+    const target = ratio * scroller.scrollHeight - scroller.clientHeight / 2;
+    scroller.scrollTop = Math.min(maxScroll, Math.max(0, target));
     syncScrollMetrics(view);
   };
 
@@ -313,9 +476,15 @@ export default function RemoteFileEditor({
     if (loading || saving || error) return;
     setSaving(true);
     try {
-      const encoded = encodeTextFile(content, saveEnding);
+      if (!chunkRef.current.eof) {
+        await loadRemaining();
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+      }
+      const latest = editorViewRef.current?.state.doc.toString() ?? contentRef.current;
+      const encoded = encodeTextFile(latest, saveEnding);
       await api.sftpWriteFile(connectionId, entry.path, bytesToBase64(encoded));
-      setOriginalContent(content);
+      setOriginalContent(latest);
+      setContent(latest);
       setOriginalEnding(saveEnding);
       setHadBom(false);
       onSaved();
@@ -332,6 +501,7 @@ export default function RemoteFileEditor({
     const view = editorRef.current?.view;
     if (!view) return;
     openSearchPanel(view);
+    if (!chunkRef.current.eof) void loadRemaining();
     requestAnimationFrame(() => {
       const selector = replace
         ? '.cm-search input[name="replace"]'
@@ -518,6 +688,7 @@ export default function RemoteFileEditor({
                   clientHeight={scrollMetrics.clientHeight}
                   width={previewWidth}
                   appTheme={appTheme}
+                  complete={fullyLoaded}
                   onSeek={seekMinimap}
                 />
               </>
@@ -526,8 +697,8 @@ export default function RemoteFileEditor({
         )}
 
         <div className="remote-editor-foot">
-          <span>{statusText}</span>
-          <span>拖动下沿调整高度 · 拖动预览左沿调整宽度 · 右侧预览可跳转 · Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
+          <span>{loadingMore && !loading ? `${statusText} · 继续读取中…` : statusText}</span>
+          <span>拖动下沿调整高度 · 拖动预览左沿调整宽度 · 右侧缩略图可跳转 · Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
         </div>
       </section>
 
