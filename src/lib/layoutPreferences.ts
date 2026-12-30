@@ -5,6 +5,7 @@ export const FILE_PANEL_WIDTH_STORAGE_KEY = "ferro.filePanelWidth.v1";
 export const AI_PANEL_WIDTH_STORAGE_KEY = "ferro.aiPanelWidth.v1";
 export const STATUS_PANEL_WIDTH_STORAGE_KEY = "ferro.statusPanelWidth.v1";
 export const QUICK_COMMANDS_WIDTH_STORAGE_KEY = "ferro.quickCommandsWidth.v1";
+export const EDITOR_HEIGHT_STORAGE_KEY = "ferro.editorHeight.v1";
 
 export const SIDEBAR_MIN_WIDTH = 240;
 export const SIDEBAR_DEFAULT_MAX_WIDTH = 540;
@@ -18,6 +19,9 @@ export const QUICK_COMMANDS_MIN_WIDTH = 240;
 export const QUICK_COMMANDS_DEFAULT_WIDTH = 320;
 export const QUICK_COMMANDS_DEFAULT_MAX_WIDTH = 560;
 export const MIN_TERMINAL_WIDTH = 320;
+export const EDITOR_MIN_HEIGHT = 220;
+export const MIN_TERMINAL_HEIGHT = 140;
+export const EDITOR_DEFAULT_RATIO = 0.46;
 
 export function clampSidebarWidth(value: number, viewportWidth: number): number {
   const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1320;
@@ -65,6 +69,19 @@ export function clampStatusPanelWidth(value: number, maxWidth: number): number {
   return Math.round(Math.min(max, Math.max(STATUS_PANEL_MIN_WIDTH, safeValue)));
 }
 
+export function defaultRemoteEditorHeight(workspaceHeight: number): number {
+  const safeWorkspace = Number.isFinite(workspaceHeight) && workspaceHeight > 0 ? workspaceHeight : 720;
+  return Math.round(safeWorkspace * EDITOR_DEFAULT_RATIO);
+}
+
+export function clampRemoteEditorHeight(value: number, workspaceHeight: number): number {
+  const safeWorkspace = Number.isFinite(workspaceHeight) && workspaceHeight > 0 ? workspaceHeight : 720;
+  const max = Math.max(EDITOR_MIN_HEIGHT, safeWorkspace - MIN_TERMINAL_HEIGHT);
+  const fallback = defaultRemoteEditorHeight(safeWorkspace);
+  const safeValue = Number.isFinite(value) ? value : fallback;
+  return Math.round(Math.min(max, Math.max(EDITOR_MIN_HEIGHT, safeValue)));
+}
+
 export function clampQuickCommandsWidth(value: number, maxWidth: number): number {
   const max = Math.max(
     QUICK_COMMANDS_MIN_WIDTH,
@@ -109,6 +126,10 @@ export function readQuickCommandsWidth(): number | null {
   return readStoredWidth(QUICK_COMMANDS_WIDTH_STORAGE_KEY);
 }
 
+export function readEditorHeight(): number | null {
+  return readStoredWidth(EDITOR_HEIGHT_STORAGE_KEY);
+}
+
 export function saveSidebarWidth(width: number): void {
   try {
     localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(Math.round(width)));
@@ -149,6 +170,14 @@ export function saveQuickCommandsWidth(width: number): void {
   }
 }
 
+export function saveEditorHeight(height: number): void {
+  try {
+    localStorage.setItem(EDITOR_HEIGHT_STORAGE_KEY, String(Math.round(height)));
+  } catch {
+    // Resizing still works for the current session when storage is unavailable.
+  }
+}
+
 export function clearSidebarWidth(): void {
   try {
     localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
@@ -184,6 +213,14 @@ export function clearStatusPanelWidth(): void {
 export function clearQuickCommandsWidth(): void {
   try {
     localStorage.removeItem(QUICK_COMMANDS_WIDTH_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+export function clearEditorHeight(): void {
+  try {
+    localStorage.removeItem(EDITOR_HEIGHT_STORAGE_KEY);
   } catch {
     // Ignore unavailable storage.
   }

@@ -9,14 +9,15 @@ interface ResizeHandleProps {
   onCommit: (value: number) => void;
   onReset?: () => void;
   className?: string;
-  /** Right-side panes grow when dragged left. */
+  /** Right-side panes grow when dragged left; bottom panes grow when dragged up. */
   invert?: boolean;
+  orientation?: "vertical" | "horizontal";
 }
 
 /**
- * Accessible vertical pane divider. Drag with the mouse / touch, or focus it
- * and use ArrowLeft / ArrowRight (Shift = larger steps), Home / End; double
- * click restores the default width.
+ * Accessible pane divider. Drag with the mouse / touch, or focus it and use
+ * arrow keys (Shift = larger steps), Home / End; double click restores the
+ * default size. Vertical handles resize width; horizontal handles resize height.
  */
 export default function ResizeHandle({
   label,
@@ -28,17 +29,19 @@ export default function ResizeHandle({
   onReset,
   className = "",
   invert = false,
+  orientation = "vertical",
 }: ResizeHandleProps) {
+  const horizontal = orientation === "horizontal";
   const dragRef = useRef<{
     pointerId: number;
-    startX: number;
+    startPos: number;
     startValue: number;
     lastValue: number;
   } | null>(null);
 
   useEffect(() => {
     return () => {
-      document.body.classList.remove("is-resizing-pane");
+      document.body.classList.remove("is-resizing-pane", "is-resizing-pane-row");
     };
   }, []);
 
@@ -48,7 +51,7 @@ export default function ResizeHandle({
     const drag = dragRef.current;
     if (!drag) return;
     dragRef.current = null;
-    document.body.classList.remove("is-resizing-pane");
+    document.body.classList.remove("is-resizing-pane", "is-resizing-pane-row");
     target.classList.remove("is-dragging");
     if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
     onCommit(drag.lastValue);
@@ -61,9 +64,10 @@ export default function ResizeHandle({
     target.setPointerCapture(event.pointerId);
     target.classList.add("is-dragging");
     document.body.classList.add("is-resizing-pane");
+    if (horizontal) document.body.classList.add("is-resizing-pane-row");
     dragRef.current = {
       pointerId: event.pointerId,
-      startX: event.clientX,
+      startPos: horizontal ? event.clientY : event.clientX,
       startValue: value,
       lastValue: value,
     };
@@ -72,7 +76,8 @@ export default function ResizeHandle({
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const delta = invert ? drag.startX - event.clientX : event.clientX - drag.startX;
+    const current = horizontal ? event.clientY : event.clientX;
+    const delta = invert ? drag.startPos - current : current - drag.startPos;
     const next = clamp(drag.startValue + delta);
     drag.lastValue = next;
     onChange(next);
@@ -86,9 +91,12 @@ export default function ResizeHandle({
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     let next: number | null = null;
     const step = event.shiftKey ? 48 : 14;
-    if (event.key === "ArrowLeft") next = invert ? value + step : value - step;
+    if (horizontal) {
+      if (event.key === "ArrowUp") next = invert ? value + step : value - step;
+      else if (event.key === "ArrowDown") next = invert ? value - step : value + step;
+    } else if (event.key === "ArrowLeft") next = invert ? value + step : value - step;
     else if (event.key === "ArrowRight") next = invert ? value - step : value + step;
-    else if (event.key === "Home") next = min;
+    if (event.key === "Home") next = min;
     else if (event.key === "End") next = max;
     if (next === null) return;
     event.preventDefault();
@@ -99,9 +107,9 @@ export default function ResizeHandle({
 
   return (
     <div
-      className={`pane-resize-handle ${className}`.trim()}
+      className={`pane-resize-handle ${horizontal ? "is-horizontal" : ""} ${className}`.trim()}
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={horizontal ? "horizontal" : "vertical"}
       aria-label={label}
       aria-valuemin={Math.round(min)}
       aria-valuemax={Math.round(max)}

@@ -12943,6 +12943,38 @@ body.is-resizing-pane * {
   user-select: none !important;
 }
 
+.pane-resize-handle.is-horizontal {
+  flex: 0 0 7px;
+  width: auto;
+  height: 7px;
+  margin: -3.5px 0;
+  cursor: row-resize;
+}
+
+.pane-resize-handle.is-horizontal::after {
+  top: 3px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 1px;
+}
+
+.pane-resize-handle.is-horizontal:hover::after,
+.pane-resize-handle.is-horizontal:focus-visible::after,
+.pane-resize-handle.is-horizontal.is-dragging::after {
+  top: 2px;
+  left: 0;
+  width: auto;
+  height: 3px;
+}
+
+body.is-resizing-pane-row,
+body.is-resizing-pane-row * {
+  cursor: row-resize !important;
+  user-select: none !important;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Global application background image                                       */
 /* -------------------------------------------------------------------------- */
@@ -13959,10 +13991,10 @@ body.is-resizing-pane * {
 
 .remote-editor-dock {
   display: flex;
-  flex: 0 0 46%;
+  flex: 0 0 var(--remote-editor-height, 46%);
   flex-direction: column;
+  height: var(--remote-editor-height, 46%);
   min-height: 220px;
-  max-height: 70%;
   overflow: hidden;
   border-bottom: 1px solid #2b4156;
   background: linear-gradient(180deg, #131f2c 0%, #0c141e 100%);
@@ -14034,14 +14066,61 @@ body.is-resizing-pane * {
   background: #081018;
 }
 
+.remote-editor-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .remote-editor-body .cm-editor,
 .remote-editor-body .cm-theme {
   width: 100%;
   height: 100%;
+  background: #081018;
+}
+
+.remote-editor-body .cm-scroller,
+.remote-editor-body .cm-content,
+.remote-editor-body .cm-gutters {
+  background: #081018;
+}
+
+.remote-editor-body .cm-content,
+.remote-editor-body .cm-line {
+  min-width: 100%;
+  box-sizing: border-box;
+}
+
+.remote-editor-body .cm-activeLine {
+  background: rgba(94, 234, 212, 0.08);
 }
 
 .remote-editor-body .cm-search {
   font-size: 12px;
+}
+
+.remote-editor-minimap {
+  position: relative;
+  flex: 0 0 92px;
+  width: 92px;
+  min-width: 92px;
+  overflow: hidden;
+  border-left: 1px solid #1d3042;
+  background: #0a141d;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.remote-editor-minimap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.remote-editor-head-actions .btn.is-active {
+  border-color: rgba(94, 234, 212, 0.45);
+  color: #d7fff6;
 }
 
 .remote-editor-gutter {
@@ -14110,8 +14189,27 @@ body.is-resizing-pane * {
   color: #86633d;
 }
 
-:root[data-theme="light"] .remote-editor-body {
+:root[data-theme="light"] .remote-editor-body,
+:root[data-theme="light"] .remote-editor-body .cm-editor,
+:root[data-theme="light"] .remote-editor-body .cm-theme,
+:root[data-theme="light"] .remote-editor-body .cm-scroller,
+:root[data-theme="light"] .remote-editor-body .cm-content,
+:root[data-theme="light"] .remote-editor-body .cm-gutters {
   background: #f7fbfe;
+}
+
+:root[data-theme="light"] .remote-editor-body .cm-activeLine {
+  background: rgba(14, 116, 144, 0.08);
+}
+
+:root[data-theme="light"] .remote-editor-minimap {
+  border-left-color: #dce7f0;
+  background: #eef5fa;
+}
+
+:root[data-theme="light"] .remote-editor-head-actions .btn.is-active {
+  border-color: rgba(14, 116, 144, 0.4);
+  color: #0f4c5c;
 }
 
 :root[data-theme="light"] .remote-editor-gutter {

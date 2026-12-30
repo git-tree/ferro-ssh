@@ -4,8 +4,9 @@ import { LanguageDescription, type LanguageSupport } from "@codemirror/language"
 import { languages } from "@codemirror/language-data";
 import { openSearchPanel } from "@codemirror/search";
 import { EditorState, type Extension } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
-import { LoaderCircle, Replace, Save, Search, X } from "lucide-react";
+import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
+import { LoaderCircle, Map as MapIcon, Replace, Save, Search, X } from "lucide-react";
+import EditorMinimap from "./EditorMinimap";
 import * as api from "../lib/api";
 import {
   base64ToBytes,
@@ -54,18 +55,43 @@ const EDITOR_THEME = EditorView.theme({
   "&": {
     height: "100%",
     fontSize: "12.5px",
+    backgroundColor: "transparent",
   },
   ".cm-scroller": {
     fontFamily: "var(--font-mono)",
     lineHeight: "20px",
+    backgroundColor: "transparent",
   },
   ".cm-content": {
     padding: "8px 0",
+    minWidth: "100%",
+  },
+  ".cm-line": {
+    minWidth: "100%",
   },
   ".cm-gutters": {
     border: "none",
+    backgroundColor: "transparent",
   },
 });
+
+const MINIMAP_STORAGE_KEY = "ferro.editorMinimap.v1";
+
+function readMinimapOpen(): boolean {
+  try {
+    return localStorage.getItem(MINIMAP_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function saveMinimapOpen(open: boolean): void {
+  try {
+    localStorage.setItem(MINIMAP_STORAGE_KEY, open ? "true" : "false");
+  } catch {
+    // The preview still toggles for the current session.
+  }
+}
 
 export default function RemoteFileEditor({
   connectionId,
@@ -85,7 +111,14 @@ export default function RemoteFileEditor({
   const [hadBom, setHadBom] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null);
+  const [minimapOpen, setMinimapOpen] = useState(readMinimapOpen);
+  const [scrollMetrics, setScrollMetrics] = useState({
+    scrollTop: 0,
+    scrollHeight: 1,
+    clientHeight: 1,
+  });
   const editorRef = useRef<ReactCodeMirrorRef | null>(null);
+  const editorViewRef = useRef<EditorView | null>(null);
 
   const dirty =
     content !== originalContent ||
@@ -171,6 +204,48 @@ export default function RemoteFileEditor({
     if (!loading && !error) editorRef.current?.view?.focus();
   }, [loading, error]);
 
+  const syncScrollMetrics = (view: EditorView | null = editorViewRef.current) => {
+    if (!view) return;
+    const scroller = view.scrollDOM;
+    setScrollMetrics({
+      scrollTop: scroller.scrollTop,
+      scrollHeight: scroller.scrollHeight,
+      clientHeight: scroller.clientHeight,
+    });
+  };
+
+  useEffect(() => {
+    const view = editorViewRef.current;
+    if (!view || loading || error) return;
+    const scroller = view.scrollDOM;
+    const onScroll = () => syncScrollMetrics(view);
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    syncScrollMetrics(view);
+    const observer = new ResizeObserver(() => syncScrollMetrics(view));
+    observer.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [loading, error, content, minimapOpen]);
+
+  const seekMinimap = (ratio: number) => {
+    const view = editorViewRef.current;
+    if (!view) return;
+    const scroller = view.scrollDOM;
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollTop = ratio * maxScroll;
+    syncScrollMetrics(view);
+  };
+
+  const toggleMinimap = () => {
+    setMinimapOpen((current) => {
+      const next = !current;
+      saveMinimapOpen(next);
+      return next;
+    });
+  };
+
   const requestClose = () => {
     if (saving) return;
     if (dirty && !error) {
@@ -246,6 +321,17 @@ export default function RemoteFileEditor({
             <small title={entry.path}>{entry.path}</small>
           </div>
           <div className="remote-editor-head-actions">
+            <button
+              type="button"
+              className={`btn btn-secondary btn-sm ${minimapOpen ? "is-active" : ""}`}
+              onClick={toggleMinimap}
+              disabled={loading || Boolean(error)}
+              title={minimapOpen ? "隐藏右侧预览" : "显示右侧预览"}
+              aria-pressed={minimapOpen}
+            >
+              <MapIcon size={13} />
+              预览
+            </button>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -330,26 +416,47 @@ export default function RemoteFileEditor({
 
         {!loading && !error && (
           <div className="remote-editor-body">
-            <CodeMirror
-              ref={editorRef}
-              value={content}
-              height="100%"
-              theme={appTheme === "light" ? "light" : "dark"}
-              extensions={extensions}
-              basicSetup={{
-                lineNumbers: true,
-                foldGutter: true,
-                highlightActiveLine: true,
-                searchKeymap: true,
-              }}
-              onChange={(value) => setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"))}
-            />
+            <div className="remote-editor-main">
+              <CodeMirror
+                ref={editorRef}
+                value={content}
+                height="100%"
+                theme={appTheme === "light" ? "light" : "dark"}
+                extensions={extensions}
+                basicSetup={{
+                  lineNumbers: true,
+                  foldGutter: true,
+                  highlightActiveLine: true,
+                  searchKeymap: true,
+                }}
+                onCreateEditor={(view) => {
+                  editorViewRef.current = view;
+                  syncScrollMetrics(view);
+                }}
+                onUpdate={(update: ViewUpdate) => {
+                  if (update.geometryChanged || update.viewportChanged || update.docChanged) {
+                    syncScrollMetrics(update.view);
+                  }
+                }}
+                onChange={(value) => setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"))}
+              />
+            </div>
+            {minimapOpen && (
+              <EditorMinimap
+                content={content}
+                scrollTop={scrollMetrics.scrollTop}
+                scrollHeight={scrollMetrics.scrollHeight}
+                clientHeight={scrollMetrics.clientHeight}
+                appTheme={appTheme}
+                onSeek={seekMinimap}
+              />
+            )}
           </div>
         )}
 
         <div className="remote-editor-foot">
           <span>{statusText}</span>
-          <span>Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
+          <span>拖动下沿调整高度 · 右侧预览可跳转 · Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
         </div>
       </section>
 

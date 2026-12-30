@@ -12,14 +12,18 @@ import {
   clampAiPanelWidth,
   clampFilePanelWidth,
   clampQuickCommandsWidth,
+  clampRemoteEditorHeight,
   clampSidebarWidth,
   clampStatusPanelWidth,
   defaultAiPanelWidth,
+  defaultRemoteEditorHeight,
   defaultStatusPanelWidth,
   AI_PANEL_DEFAULT_MAX_WIDTH,
   AI_PANEL_MIN_WIDTH,
   FILE_PANEL_DEFAULT_MAX_WIDTH,
   FILE_PANEL_MIN_WIDTH,
+  EDITOR_MIN_HEIGHT,
+  MIN_TERMINAL_HEIGHT,
   QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
   QUICK_COMMANDS_DEFAULT_WIDTH,
   QUICK_COMMANDS_MIN_WIDTH,
@@ -57,6 +61,12 @@ assert.equal(clampQuickCommandsWidth(50, 900), QUICK_COMMANDS_MIN_WIDTH);
 assert.equal(clampQuickCommandsWidth(QUICK_COMMANDS_DEFAULT_WIDTH, 900), QUICK_COMMANDS_DEFAULT_WIDTH);
 assert.equal(clampQuickCommandsWidth(9999, 1200), QUICK_COMMANDS_DEFAULT_MAX_WIDTH);
 assert.equal(clampQuickCommandsWidth(9999, 280), 280);
+
+assert.equal(defaultRemoteEditorHeight(800), 368);
+assert.equal(clampRemoteEditorHeight(50, 800), EDITOR_MIN_HEIGHT);
+assert.equal(clampRemoteEditorHeight(360, 800), 360);
+assert.equal(clampRemoteEditorHeight(9999, 800), 800 - MIN_TERMINAL_HEIGHT);
+assert.equal(clampRemoteEditorHeight(9999, 300), EDITOR_MIN_HEIGHT);
 
 assert.deepEqual(normalizeBackgroundOptions(null), APP_BACKGROUND_DEFAULTS);
 assert.deepEqual(normalizeBackgroundOptions({ opacity: 999, blur: -4, dim: 200, fit: "contain" }), {
@@ -100,4 +110,4 @@ assert.equal(terminalXtermTheme(palette).background, palette.colors.background);
 const translucent = terminalXtermTheme(palette, 0.78);
 assert.match(translucent.background, /^rgba\(\d+, \d+, \d+, 0\.78\)$/);
 
-console.log("ui preferences: pane clamping, background normalization, theme preference, translucent terminal theme passed");
+console.log("ui preferences: pane clamping, editor height, background normalization, theme preference, translucent terminal theme passed");

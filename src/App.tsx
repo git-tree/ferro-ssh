@@ -71,6 +71,7 @@ import {
   AI_PANEL_DEFAULT_MAX_WIDTH,
   AI_PANEL_MIN_WIDTH,
   clearAiPanelWidth,
+  clearEditorHeight,
   clearFilePanelWidth,
   clearQuickCommandsWidth,
   clearSidebarWidth,
@@ -78,22 +79,28 @@ import {
   clampAiPanelWidth,
   clampFilePanelWidth,
   clampQuickCommandsWidth,
+  clampRemoteEditorHeight,
   clampSidebarWidth,
   clampStatusPanelWidth,
   defaultAiPanelWidth,
+  defaultRemoteEditorHeight,
   defaultStatusPanelWidth,
+  EDITOR_MIN_HEIGHT,
   FILE_PANEL_DEFAULT_MAX_WIDTH,
   FILE_PANEL_MIN_WIDTH,
+  MIN_TERMINAL_HEIGHT,
   MIN_TERMINAL_WIDTH,
   QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
   QUICK_COMMANDS_DEFAULT_WIDTH,
   QUICK_COMMANDS_MIN_WIDTH,
   readAiPanelWidth,
+  readEditorHeight,
   readFilePanelWidth,
   readQuickCommandsWidth,
   readSidebarWidth,
   readStatusPanelWidth,
   saveAiPanelWidth,
+  saveEditorHeight,
   saveFilePanelWidth,
   saveQuickCommandsWidth,
   saveSidebarWidth,
@@ -316,7 +323,10 @@ export default function App() {
   const [aiPanelWidth, setAiPanelWidth] = useState<number | null>(readAiPanelWidth);
   const [statusPanelWidth, setStatusPanelWidth] = useState<number | null>(readStatusPanelWidth);
   const [quickCommandsWidth, setQuickCommandsWidth] = useState<number | null>(readQuickCommandsWidth);
+  const [editorHeight, setEditorHeight] = useState<number | null>(readEditorHeight);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
+  const [workspaceMainHeight, setWorkspaceMainHeight] = useState(0);
+  const workspaceMainRef = useRef<HTMLDivElement | null>(null);
   const [appBackground, setAppBackground] = useState<AppBackgroundSettings>(loadAppBackground);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [autoBackupSettings, setAutoBackupSettings] =
@@ -1380,6 +1390,16 @@ export default function App() {
     : null;
   const terminalWorkspaceActive = activeTab?.kind === "terminal" || activeTab?.kind === "group";
 
+  useEffect(() => {
+    const node = workspaceMainRef.current;
+    if (!node) return;
+    const update = () => setWorkspaceMainHeight(node.clientHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [terminalWorkspaceActive]);
+
   const handleQuickConnect = (raw: string): boolean => {
     const parsed = parseSshCommand(raw);
     if (!parsed.ok) {
@@ -1596,6 +1616,17 @@ export default function App() {
     "--file-panel-width": `${effectiveFilePanelWidth}px`,
     "--ai-panel-width": `${effectiveAiPanelWidth}px`,
     "--status-panel-width": `${effectiveStatusPanelWidth}px`,
+  } as CSSProperties;
+  const editorMaxHeight = Math.max(
+    EDITOR_MIN_HEIGHT,
+    (workspaceMainHeight > 0 ? workspaceMainHeight : 720) - MIN_TERMINAL_HEIGHT,
+  );
+  const effectiveEditorHeight = clampRemoteEditorHeight(
+    editorHeight ?? defaultRemoteEditorHeight(workspaceMainHeight),
+    workspaceMainHeight,
+  );
+  const workspaceMainStyle = {
+    "--remote-editor-height": `${effectiveEditorHeight}px`,
   } as CSSProperties;
   const backgroundActive = isAppBackgroundActive(appBackground);
   const terminalBackgroundAlpha = terminalBackgroundAlphaForPalette(
@@ -1841,8 +1872,13 @@ export default function App() {
               </>
             )}
 
-            <div className="terminal-workspace-main">
+            <div
+              className="terminal-workspace-main"
+              ref={workspaceMainRef}
+              style={workspaceMainStyle}
+            >
           {editingFile && terminalWorkspaceActive && (
+            <>
             <RemoteFileEditor
               key={`${editingFile.connectionId}:${editingFile.entry.path}`}
               connectionId={editingFile.connectionId}
@@ -1852,6 +1888,27 @@ export default function App() {
               onSaved={() => setFilePanelRefreshNonce((current) => current + 1)}
               onNotify={pushToast}
             />
+            <ResizeHandle
+              className="remote-editor-resize-handle"
+              orientation="horizontal"
+              label="调整远程编辑器高度"
+              value={effectiveEditorHeight}
+              min={EDITOR_MIN_HEIGHT}
+              max={editorMaxHeight}
+              onChange={(next) =>
+                setEditorHeight(clampRemoteEditorHeight(next, workspaceMainHeight))
+              }
+              onCommit={(next) => {
+                const clamped = clampRemoteEditorHeight(next, workspaceMainHeight);
+                setEditorHeight(clamped);
+                saveEditorHeight(clamped);
+              }}
+              onReset={() => {
+                setEditorHeight(null);
+                clearEditorHeight();
+              }}
+            />
+            </>
           )}
           {terminalWorkspaceActive && broadcastActive && (
             <div className="broadcast-bar" role="status">
