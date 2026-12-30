@@ -11,6 +11,7 @@ import {
 import {
   clampAiPanelWidth,
   clampFilePanelWidth,
+  clampEditorPreviewWidth,
   clampQuickCommandsWidth,
   clampRemoteEditorHeight,
   clampSidebarWidth,
@@ -23,6 +24,9 @@ import {
   FILE_PANEL_DEFAULT_MAX_WIDTH,
   FILE_PANEL_MIN_WIDTH,
   EDITOR_MIN_HEIGHT,
+  EDITOR_PREVIEW_DEFAULT_WIDTH,
+  EDITOR_PREVIEW_MAX_WIDTH,
+  EDITOR_PREVIEW_MIN_WIDTH,
   MIN_TERMINAL_HEIGHT,
   QUICK_COMMANDS_DEFAULT_MAX_WIDTH,
   QUICK_COMMANDS_DEFAULT_WIDTH,
@@ -67,6 +71,11 @@ assert.equal(clampRemoteEditorHeight(50, 800), EDITOR_MIN_HEIGHT);
 assert.equal(clampRemoteEditorHeight(360, 800), 360);
 assert.equal(clampRemoteEditorHeight(9999, 800), 800 - MIN_TERMINAL_HEIGHT);
 assert.equal(clampRemoteEditorHeight(9999, 300), EDITOR_MIN_HEIGHT);
+
+assert.equal(clampEditorPreviewWidth(50, 900), EDITOR_PREVIEW_MIN_WIDTH);
+assert.equal(clampEditorPreviewWidth(EDITOR_PREVIEW_DEFAULT_WIDTH, 900), EDITOR_PREVIEW_DEFAULT_WIDTH);
+assert.equal(clampEditorPreviewWidth(9999, 1200), EDITOR_PREVIEW_MAX_WIDTH);
+assert.equal(clampEditorPreviewWidth(9999, 400), 160);
 
 assert.deepEqual(normalizeBackgroundOptions(null), APP_BACKGROUND_DEFAULTS);
 assert.deepEqual(normalizeBackgroundOptions({ opacity: 999, blur: -4, dim: 200, fit: "contain" }), {

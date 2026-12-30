@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { LanguageDescription, type LanguageSupport } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
@@ -22,7 +22,16 @@ import {
 } from "../lib/textFileFormat";
 import type { SftpEntry, Theme } from "../types";
 import ConfirmDialog from "./ConfirmDialog";
+import ResizeHandle from "./ResizeHandle";
 import TtyFace from "./TtyFace";
+import {
+  EDITOR_PREVIEW_DEFAULT_WIDTH,
+  EDITOR_PREVIEW_MAX_WIDTH,
+  EDITOR_PREVIEW_MIN_WIDTH,
+  clampEditorPreviewWidth,
+  readEditorPreviewWidth,
+  saveEditorPreviewWidth,
+} from "../lib/layoutPreferences";
 
 interface RemoteFileEditorProps {
   connectionId: string;
@@ -77,6 +86,13 @@ const EDITOR_THEME = EditorView.theme({
 
 const MINIMAP_STORAGE_KEY = "ferro.editorMinimap.v1";
 
+const EDITOR_BASIC_SETUP = {
+  lineNumbers: true,
+  foldGutter: true,
+  highlightActiveLine: true,
+  searchKeymap: true,
+} as const;
+
 function readMinimapOpen(): boolean {
   try {
     return localStorage.getItem(MINIMAP_STORAGE_KEY) !== "false";
@@ -112,6 +128,10 @@ export default function RemoteFileEditor({
   const [confirmClose, setConfirmClose] = useState(false);
   const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null);
   const [minimapOpen, setMinimapOpen] = useState(readMinimapOpen);
+  const [editorBodyWidth, setEditorBodyWidth] = useState(900);
+  const [previewWidth, setPreviewWidth] = useState(() =>
+    clampEditorPreviewWidth(readEditorPreviewWidth() ?? EDITOR_PREVIEW_DEFAULT_WIDTH, 900),
+  );
   const [scrollMetrics, setScrollMetrics] = useState({
     scrollTop: 0,
     scrollHeight: 1,
@@ -119,6 +139,8 @@ export default function RemoteFileEditor({
   });
   const editorRef = useRef<ReactCodeMirrorRef | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  const editorBodyRef = useRef<HTMLDivElement | null>(null);
+  const saveRef = useRef<() => Promise<void>>(async () => undefined);
 
   const dirty =
     content !== originalContent ||
@@ -146,7 +168,7 @@ export default function RemoteFileEditor({
           key: "Mod-s",
           preventDefault: true,
           run: () => {
-            void save();
+            void saveRef.current();
             return true;
           },
         },
@@ -154,9 +176,7 @@ export default function RemoteFileEditor({
     ];
     if (languageSupport) next.push(languageSupport);
     return next;
-    // save closes over the latest editor state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, dirty, error, languageSupport, saveEnding, saving, loading]);
+  }, [languageSupport]);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,15 +224,35 @@ export default function RemoteFileEditor({
     if (!loading && !error) editorRef.current?.view?.focus();
   }, [loading, error]);
 
-  const syncScrollMetrics = (view: EditorView | null = editorViewRef.current) => {
+  const syncScrollMetrics = useCallback((view: EditorView | null = editorViewRef.current) => {
     if (!view) return;
     const scroller = view.scrollDOM;
-    setScrollMetrics({
+    const next = {
       scrollTop: scroller.scrollTop,
       scrollHeight: scroller.scrollHeight,
       clientHeight: scroller.clientHeight,
-    });
-  };
+    };
+    setScrollMetrics((current) =>
+      current.scrollTop === next.scrollTop &&
+      current.scrollHeight === next.scrollHeight &&
+      current.clientHeight === next.clientHeight
+        ? current
+        : next,
+    );
+  }, []);
+
+  const handleEditorChange = useCallback((value: string) => {
+    setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"));
+  }, []);
+
+  const handleEditorUpdate = useCallback(
+    (update: ViewUpdate) => {
+      if (update.geometryChanged || update.viewportChanged || update.docChanged) {
+        syncScrollMetrics(update.view);
+      }
+    },
+    [syncScrollMetrics],
+  );
 
   useEffect(() => {
     const view = editorViewRef.current;
@@ -227,7 +267,21 @@ export default function RemoteFileEditor({
       scroller.removeEventListener("scroll", onScroll);
       observer.disconnect();
     };
-  }, [loading, error, content, minimapOpen]);
+  }, [loading, error, content, minimapOpen, previewWidth, syncScrollMetrics]);
+
+  useEffect(() => {
+    const node = editorBodyRef.current;
+    if (!node || loading || error) return;
+    const update = () => {
+      const width = Math.max(1, node.clientWidth);
+      setEditorBodyWidth(width);
+      setPreviewWidth((current) => clampEditorPreviewWidth(current, width));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading, error, minimapOpen]);
 
   const seekMinimap = (ratio: number) => {
     const view = editorViewRef.current;
@@ -272,14 +326,18 @@ export default function RemoteFileEditor({
       setSaving(false);
     }
   };
+  saveRef.current = save;
 
   const openFind = (replace: boolean) => {
     const view = editorRef.current?.view;
     if (!view) return;
     openSearchPanel(view);
-    if (!replace) return;
-    const replaceField = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
-    replaceField?.focus();
+    requestAnimationFrame(() => {
+      const selector = replace
+        ? '.cm-search input[name="replace"]'
+        : '.cm-search input[name="search"], .cm-search input.cm-textfield';
+      view.dom.querySelector<HTMLInputElement>(selector)?.focus();
+    });
   };
 
   useEffect(() => {
@@ -415,7 +473,7 @@ export default function RemoteFileEditor({
         )}
 
         {!loading && !error && (
-          <div className="remote-editor-body">
+          <div className="remote-editor-body" ref={editorBodyRef}>
             <div className="remote-editor-main">
               <CodeMirror
                 ref={editorRef}
@@ -423,40 +481,53 @@ export default function RemoteFileEditor({
                 height="100%"
                 theme={appTheme === "light" ? "light" : "dark"}
                 extensions={extensions}
-                basicSetup={{
-                  lineNumbers: true,
-                  foldGutter: true,
-                  highlightActiveLine: true,
-                  searchKeymap: true,
-                }}
+                basicSetup={EDITOR_BASIC_SETUP}
                 onCreateEditor={(view) => {
                   editorViewRef.current = view;
                   syncScrollMetrics(view);
                 }}
-                onUpdate={(update: ViewUpdate) => {
-                  if (update.geometryChanged || update.viewportChanged || update.docChanged) {
-                    syncScrollMetrics(update.view);
-                  }
-                }}
-                onChange={(value) => setContent(value.replace(/\r\n/g, "\n").replace(/\r/g, "\n"))}
+                onUpdate={handleEditorUpdate}
+                onChange={handleEditorChange}
               />
             </div>
             {minimapOpen && (
-              <EditorMinimap
-                content={content}
-                scrollTop={scrollMetrics.scrollTop}
-                scrollHeight={scrollMetrics.scrollHeight}
-                clientHeight={scrollMetrics.clientHeight}
-                appTheme={appTheme}
-                onSeek={seekMinimap}
-              />
+              <>
+                <ResizeHandle
+                  className="remote-editor-preview-resize"
+                  invert
+                  label="调整右侧预览宽度"
+                  value={previewWidth}
+                  min={EDITOR_PREVIEW_MIN_WIDTH}
+                  max={clampEditorPreviewWidth(EDITOR_PREVIEW_MAX_WIDTH, editorBodyWidth)}
+                  onChange={(next) => setPreviewWidth(clampEditorPreviewWidth(next, editorBodyWidth))}
+                  onCommit={(next) => {
+                    const clamped = clampEditorPreviewWidth(next, editorBodyWidth);
+                    setPreviewWidth(clamped);
+                    saveEditorPreviewWidth(clamped);
+                  }}
+                  onReset={() => {
+                    const next = clampEditorPreviewWidth(EDITOR_PREVIEW_DEFAULT_WIDTH, editorBodyWidth);
+                    setPreviewWidth(next);
+                    saveEditorPreviewWidth(next);
+                  }}
+                />
+                <EditorMinimap
+                  content={content}
+                  scrollTop={scrollMetrics.scrollTop}
+                  scrollHeight={scrollMetrics.scrollHeight}
+                  clientHeight={scrollMetrics.clientHeight}
+                  width={previewWidth}
+                  appTheme={appTheme}
+                  onSeek={seekMinimap}
+                />
+              </>
             )}
           </div>
         )}
 
         <div className="remote-editor-foot">
           <span>{statusText}</span>
-          <span>拖动下沿调整高度 · 右侧预览可跳转 · Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
+          <span>拖动下沿调整高度 · 拖动预览左沿调整宽度 · 右侧预览可跳转 · Ctrl+S 保存 · Ctrl+F 查找 · Ctrl+H 替换 · Esc 关闭</span>
         </div>
       </section>
 
