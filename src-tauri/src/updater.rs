@@ -6,6 +6,7 @@ use std::sync::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 #[derive(Default)]
 pub struct PendingAppUpdate {
@@ -49,6 +50,12 @@ async fn check_with_fallback(app: &AppHandle) -> Result<(Option<Update>, bool), 
     }
 }
 
+fn format_update_date(value: OffsetDateTime) -> String {
+    value
+        .format(&Rfc3339)
+        .unwrap_or_else(|_| value.unix_timestamp().to_string())
+}
+
 fn to_info(update: &Update) -> AppUpdateInfo {
     AppUpdateInfo {
         version: update.version.clone(),
@@ -60,7 +67,7 @@ fn to_info(update: &Update) -> AppUpdateInfo {
             .filter(|value| !value.is_empty())
             .unwrap_or("修复问题并改进体验。")
             .to_string(),
-        date: update.date.map(|value| value.to_string()),
+        date: update.date.map(format_update_date),
     }
 }
 
@@ -133,4 +140,20 @@ pub async fn install_app_update(
         .map_err(|error| error.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_update_date;
+    use time::{Date, Month, PrimitiveDateTime, Time, UtcOffset};
+
+    #[test]
+    fn formats_update_date_as_rfc3339() {
+        let value = PrimitiveDateTime::new(
+            Date::from_calendar_date(2026, Month::December, 30).unwrap(),
+            Time::from_hms(6, 43, 0).unwrap(),
+        )
+        .assume_offset(UtcOffset::UTC);
+        assert_eq!(format_update_date(value), "2026-12-30T06:43:00Z");
+    }
 }

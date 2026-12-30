@@ -1411,7 +1411,7 @@ dependencies = [
 
 [[package]]
 name = "ferro-ssh"
-version = "0.9.21"
+version = "0.9.22"
 dependencies = [
  "base64 0.22.1",
  "keyring",
@@ -1426,6 +1426,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-process",
  "tauri-plugin-updater",
+ "time",
  "tokio",
  "uuid",
  "windows",

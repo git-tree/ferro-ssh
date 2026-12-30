@@ -1,5 +1,5 @@
 import { Download, LoaderCircle, RefreshCw } from "lucide-react";
-import type { AppUpdateInfo, AppUpdateProgress } from "../lib/appUpdate";
+import { formatUpdateDate, type AppUpdateInfo, type AppUpdateProgress } from "../lib/appUpdate";
 import UpdateProgressBar from "./UpdateProgressBar";
 
 interface UpdateSettingsPanelProps {
@@ -64,7 +64,7 @@ export default function UpdateSettingsPanel({
       {update && (
         <div className="update-release-card">
           <strong>新版本 v{update.version}</strong>
-          {update.date && <small>{update.date}</small>}
+          {update.date && <small>{formatUpdateDate(update.date)}</small>}
           <p>{update.notes}</p>
         </div>
       )}
