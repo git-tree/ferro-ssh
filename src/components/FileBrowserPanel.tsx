@@ -201,12 +201,12 @@ function pendingUploadFiles(pending: PendingUpload) {
 }
 
 function entryIcon(entry: SftpEntry) {
-  if (entry.isDir) return <Folder size={16} fill="currentColor" strokeWidth={1.5} />;
-  if (entry.isSymlink) return <Link2 size={15} />;
+  if (entry.isDir) return <Folder size={18} fill="currentColor" strokeWidth={1.5} />;
+  if (entry.isSymlink) return <Link2 size={17} />;
   if (/\.(sh|bash|zsh|ps1|bat|cmd|py|js|ts|rs|json|ya?ml|toml|conf|ini|log|txt|md)$/i.test(entry.name)) {
-    return <FileText size={15} />;
+    return <FileText size={17} />;
   }
-  return <FileIcon size={15} />;
+  return <FileIcon size={17} />;
 }
 
 export default function FileBrowserPanel({

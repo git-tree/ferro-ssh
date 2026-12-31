@@ -1,14 +1,14 @@
 {
-    "version":  "0.9.21",
-    "notes":  "右侧预览改成接近 VS Code 的缩略图，可点击或拖动跳转；远程文本编辑不再限制 32 MB，大文件先读开头，往下滚动再继续读取。",
-    "pub_date":  "2026-12-30T06:43:00Z",
+    "version":  "0.9.22",
+    "notes":  "软件更新里的新版本时间改成本地日期时间，不再显示原始时区字符串。",
+    "pub_date":  "2026-12-30T08:09:00Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeERFVjVySTZXd2Z1SVp1eG1sSjE1MXVHSXh4QmExWXMwWmFWdzR1OTJGQ05UcTZGUlVHWlU1bys5NWhVRUhHYytJVm93L2RlUzkvNE1EcGl3RjBGcmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjEyNTUxCWZpbGU6RmVycm8gU1NIXzAuOS4yMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjIxCmJ1VTltTGJqem1HYXdWamhtT1I0Z2NvbnBqUERwM1lTRnhMY1dkTFgwY0tJYW9XQW9CNktxamZDWlZ0Ti9FcUJITVFWekpsSGZ6cm1ubHRnNFhQWkFnPT0K",
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEhHU0RxU016TEJQMm1JZDdjbHZsQk11aDBUZ29xQVBQeVl3OGFrVHExa1IvUXB5NWhvM3YxallhRWlYdFJqVExka0h2cnAzL2NMekFhSS9mZUM4VVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjE3NDQ1CWZpbGU6RmVycm8gU1NIXzAuOS4yMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjIyCndvVTFTc1ZUZGhoYjJyT3hSUFNhSUNRQ1d3SVY3SEYzcG9KUEVBaWY5VFlPWkxUcTZ3Q2ZIclkxdnlsMjRxeUpPMjllMEJFVUZrQlBjeHdjQ0FZTkJBPT0K",
                                              "url":  "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
                                          },
                       "windows-x86_64-nsis":  {
-                                                  "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeERFVjVySTZXd2Z1SVp1eG1sSjE1MXVHSXh4QmExWXMwWmFWdzR1OTJGQ05UcTZGUlVHWlU1bys5NWhVRUhHYytJVm93L2RlUzkvNE1EcGl3RjBGcmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjEyNTUxCWZpbGU6RmVycm8gU1NIXzAuOS4yMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjIxCmJ1VTltTGJqem1HYXdWamhtT1I0Z2NvbnBqUERwM1lTRnhMY1dkTFgwY0tJYW9XQW9CNktxamZDWlZ0Ti9FcUJITVFWekpsSGZ6cm1ubHRnNFhQWkFnPT0K",
+                                                  "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUbC9HVlJlM0gxeEhHU0RxU016TEJQMm1JZDdjbHZsQk11aDBUZ29xQVBQeVl3OGFrVHExa1IvUXB5NWhvM3YxallhRWlYdFJqVExka0h2cnAzL2NMekFhSS9mZUM4VVFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjE3NDQ1CWZpbGU6RmVycm8gU1NIXzAuOS4yMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC45LjIyCndvVTFTc1ZUZGhoYjJyT3hSUFNhSUNRQ1d3SVY3SEYzcG9KUEVBaWY5VFlPWkxUcTZ3Q2ZIclkxdnlsMjRxeUpPMjllMEJFVUZrQlBjeHdjQ0FZTkJBPT0K",
                                                   "url":  "https://cuishusen.top/download/Ferro-SSH-Setup-x64.exe"
                                               }
                   }
